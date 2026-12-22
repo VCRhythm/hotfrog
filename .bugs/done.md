@@ -4084,3 +4084,16 @@ followups: b-20261222-122753-2lmw
 owed: none
 not-tried: 2026-12-22 b-20261222-122753-2lmw — the shutdown race was run only in the fake store outside Studio, because Studio refused to fetch the old source for the comparison
 leftover: b-20261222-122753-2lmw (run the shutdown case in Studio)
+
+## b-20261222-122244-sslu  fixed  2026-12-22 12:39
+note: tools/luau_exec.py gets HTTP 400 "Request body must contain a luauExecutionSessionTask"
+cause: create_task sent --timeout as typed, and Open Cloud rejects the whole body, naming no field, when the value has no seconds suffix (30, 2m). The filed repro left out the --timeout 30 that the original call used; with the default 120s the tool worked all along
+change: a bare number is now sent as seconds (30 becomes 30s), and any other form stops with a clear message before a request is made. Help text and docstring say so.
+files: tools/luau_exec.py
+test: python -m py_compile passes, run by fixer and reviewer
+verified: yes: real Open Cloud runs in the published place. On the old code --timeout 30 and 2m gave the 400 and 30s worked; on the new code --timeout 30 returned [2], and inline, file and stdin scripts, printed logs and a script error (exit 1) behaved as expected; 2m is refused before any request. upload_to_roblox.py --via luau was not run; its 300s is sent unchanged
+report: none
+review: looks-right; checked: the diff, the whole file, the only importer (upload_to_roblox.py), edge forms of the value, and its own real runs with --timeout 30, the default and 2m
+followups: b-20261222-123749-p26m (scare list, held: its copy of the tool has the same line)
+owed: none
+leftover: none

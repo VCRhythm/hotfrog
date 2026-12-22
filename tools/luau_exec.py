@@ -31,6 +31,9 @@ Usage:
   python tools/luau_exec.py --script 'return 1 + 1' --universe 123 --place 456
   echo 'return game.PlaceId' | python tools/luau_exec.py --script -
 
+`--timeout` takes seconds, with or without the "s" suffix; the API itself only
+accepts the suffixed form, which is what gets sent.
+
 Prints the script's returned value(s) as JSON on stdout; logs go to stderr.
 """
 
@@ -39,6 +42,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -82,9 +86,19 @@ def _check(resp: requests.Response, what: str) -> dict[str, Any]:
         sys.exit(f"{what}: non-JSON response: {resp.text[:300]}")
 
 
+def _duration(timeout: str) -> str:
+    """`timeout` in the seconds form the API takes ("30s"); a bare number means
+    seconds. Any other form makes it reject the whole body with a 400 "Request
+    body must contain a luauExecutionSessionTask", which names no field."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)s?", timeout.strip())
+    if not m:
+        sys.exit(f"Bad timeout {timeout!r}: give seconds, as 30 or 30s.")
+    return m.group(1) + "s"
+
+
 def create_task(key: str, universe: str, place: str, script: str, timeout: str) -> dict[str, Any]:
     url = API_BASE + CREATE_PATH.format(u=universe, p=place)
-    body = {"script": script, "timeout": timeout}
+    body = {"script": script, "timeout": _duration(timeout)}
     return _check(requests.post(url, json=body, headers=_headers(key), timeout=60), "create task")
 
 
@@ -163,7 +177,7 @@ def main() -> int:
     ap.add_argument("--universe", default=roblox_web.env_id("ROBLOX_UNIVERSE_ID"), help="Universe id (else $ROBLOX_UNIVERSE_ID).")
     ap.add_argument("--place", default=roblox_web.env_id("ROBLOX_PLACE_ID"), help="Place id (else $ROBLOX_PLACE_ID).")
     ap.add_argument("--api-key", help="Open Cloud key (else $ROBLOX_API_KEY).")
-    ap.add_argument("--timeout", default="120s", help="Script timeout duration (default 120s).")
+    ap.add_argument("--timeout", default="120s", help="Script timeout in seconds, 30 or 30s (default 120s).")
     ap.add_argument("--poll-secs", type=int, default=POLL_SECS_DEFAULT)
     args = ap.parse_args()
 
