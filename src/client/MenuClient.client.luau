@@ -662,6 +662,7 @@ storeOpenedEvent.Event:Connect(hideMainPanels)
 -- Settings (doc 15 item 3)
 -- ---------------------------------------------------------------------------
 local musicOn = true
+local musicKnown = false -- a profile or the player's toggle has set it
 
 local function refreshSettingsButtons()
 	musicButton.Text = "Music: " .. (if musicOn then "On" else "Off")
@@ -670,16 +671,31 @@ end
 
 local refreshJar: (profile: any) -> () = function() end -- assigned in the Fly Jar section below
 
-ProfileChanged.OnClientEvent:Connect(function(profile: any)
+local function applyProfile(profile: any)
 	if profile and typeof(profile.musicOn) == "boolean" then
 		musicOn = profile.musicOn
+		musicKnown = true
 		refreshSettingsButtons()
 	end
 	refreshJar(profile)
+end
+ProfileChanged.OnClientEvent:Connect(applyProfile)
+
+-- The join-time push can go to other scripts' connections before the one above
+-- exists, so pull once too, unless a push or a toggle already set the music
+-- (as GameClient does). nil = not loaded yet: the push is still to come.
+task.spawn(function()
+	local ok, profile = pcall(function()
+		return GetProfile:InvokeServer()
+	end)
+	if ok and profile and not musicKnown then
+		applyProfile(profile)
+	end
 end)
 
 musicButton.Activated:Connect(function()
 	musicOn = not musicOn
+	musicKnown = true
 	SetMusicOn:FireServer(musicOn)
 	refreshSettingsButtons()
 end)

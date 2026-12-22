@@ -4187,3 +4187,19 @@ owed: none
 followups: b-20261222-133302-m5uf (the same gap for the music setting), b-20261222-133303-zw03 (the same gap for the Gift countdown)
 leftover: none
 
+
+## b-20261222-133302-m5uf  fixed  2026-12-22 13:38
+note: Settings can read 'Music: On' with music saved off: MenuClient learns musicOn only from the join-time ProfileChanged push, which it connects to after several WaitForChild calls, and pulls GetProfile only when the Fly Jar opens (found by reading)
+cause: MenuClient connected its ProfileChanged handler after several waits and never pulled the profile for the Settings label; the music itself follows the server-set MusicOn attribute, so only the label could be wrong
+change: the push handler is now applyProfile, and after connecting it MenuClient pulls GetProfile once, using the result only when it is not nil and neither a push nor a toggle has set the music (new musicKnown flag)
+files: src/client/MenuClient.client.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer; the reviewer also ran the changed block under stubs for each order of pull, push and toggle
+verified: yes: one Studio Play with the real menu and a real mouse click. Staged: the missed push (late copies of the script; the old copy was the new source without the pull) and the saved-off setting (a faked GetProfile result, and the sound attribute set false on the client only). The old copy read Music: On while the sound was muted; the new copy read Music: Off, and a late reply did not undo a click or a newer push. With the real profile it read On, which is the saved value. Not run: a normal join that happens to miss the push, with music really saved off
+studio: Hot Frog (place 114911935371092), 1 Play, stopped, Edit mode confirmed, place not saved or published
+seen: .bugs/attachments/b-20261222-133302-m5uf-1.png (Settings reading Music: Off after the click and the late reply; it does not by itself show the missed-push case)
+report: none
+review: looks-right; checked: the diff, every place that sets musicOn and musicKnown, the server's push and SetMusicOn, Music.client's use of the attribute, load order, a stubbed run of the block, the picture, the four checks again
+owed: none
+followups: b-20261222-133721-ier2 (label and sound can still disagree when a toggle crosses an older push or comes before the profile loads; there before this change)
+leftover: none
+
