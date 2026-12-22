@@ -216,8 +216,14 @@ end
 -- Pull the Profile-shaped table out of a raw DataStore value, whether it's the
 -- new { profile, lock } envelope or an old bare-profile save.
 local function unwrapProfile(data: any): any
-	if type(data) == "table" and type(data.profile) == "table" then
-		return data.profile
+	if type(data) == "table" then
+		if type(data.profile) == "table" then
+			return data.profile
+		end
+		-- A first-time player's stamp has no profile yet: never nest the envelope.
+		if data.lock ~= nil then
+			return nil
+		end
 	end
 	return data
 end
@@ -568,12 +574,37 @@ function Profiles.topScores(count: number, period: Period?): { TopEntry }
 	return results
 end
 
+-- PlayerRemoving has nothing to save or release for a player whose load() is
+-- still yielding, so load() has to notice the departure itself.
+local function hasLeft(player: Player): boolean
+	return player.Parent ~= Players
+end
+
+-- Drop the lock a departed player's load() stamped. Only removes it: the stored
+-- profile is written back as read, never from memory.
+local function releaseAbandonedLock(player: Player)
+	local key = keyFor(player)
+	withRetry(function()
+		store:UpdateAsync(key, function(old: any)
+			local lock = unwrapLock(old)
+			-- The same user back on this server shares SESSION_ID: the lock is theirs now.
+			if not lock or lock.owner ~= SESSION_ID or Players:GetPlayerByUserId(player.UserId) then
+				return nil
+			end
+			return { profile = unwrapProfile(old) }
+		end)
+	end, SAVE_ATTEMPTS, SAVE_RETRY_BASE, "lock release for " .. key)
+end
+
 local function load(player: Player)
 	loadFailed[player] = nil
 	player:SetAttribute("ProfileLoadFailed", false)
 
 	while not studioProbed do
 		task.wait()
+	end
+	if hasLeft(player) then
+		return
 	end
 	if apiAccessDisabled then
 		local p = defaultProfile()
@@ -586,6 +617,7 @@ local function load(player: Player)
 	local key = keyFor(player)
 	local data: any = nil
 	local everSucceeded = false
+	local stamped = false -- some attempt tried to write our lock
 	local lastErr: any = nil
 
 	-- Fetch-and-check-lock loop: doubles as transient-error retry (a real
@@ -600,12 +632,18 @@ local function load(player: Player)
 	-- until the first save, which is exactly the window a quick rejoin lands in.
 	-- Returning nil from the transform cancels the write (lock held elsewhere).
 	for attempt = 1, LOAD_ATTEMPTS do
+		if hasLeft(player) then
+			break
+		end
 		local free = false
 		local forceSteal = attempt == LOAD_ATTEMPTS
 		local ok, result = pcall(function()
 			local seen: any = nil
 			store:UpdateAsync(key, function(old: any)
 				seen = old
+				if hasLeft(player) then
+					return nil -- never stamp or steal for a player who is gone
+				end
 				local lock = unwrapLock(old)
 				-- Every Studio Play session mints a fresh random SESSION_ID (game.JobId
 				-- is "" in Studio), so back-to-back playtests always look like a foreign
@@ -626,6 +664,7 @@ local function load(player: Player)
 				if not free and not forceSteal then
 					return nil
 				end
+				stamped = true
 				return { profile = unwrapProfile(old), lock = { owner = SESSION_ID, at = os.time() } }
 			end)
 			return seen
@@ -642,6 +681,14 @@ local function load(player: Player)
 		if attempt < LOAD_ATTEMPTS then
 			task.wait(LOAD_RETRY_BASE * (2 ^ (attempt - 1)))
 		end
+	end
+
+	-- Nothing below yields before cache[player] is set, so this covers every write to it.
+	if hasLeft(player) then
+		if stamped then
+			releaseAbandonedLock(player)
+		end
+		return
 	end
 
 	if not everSucceeded then
@@ -684,9 +731,18 @@ local function load(player: Player)
 	loadedEvent:Fire(player, p)
 end
 
-Players.PlayerAdded:Connect(load)
+-- BindToClose waits on this: the last player leaving mid-load shuts the server
+-- down before that load has released its lock.
+local pendingLoads = 0
+local function trackedLoad(player: Player)
+	pendingLoads += 1
+	load(player)
+	pendingLoads -= 1
+end
+
+Players.PlayerAdded:Connect(trackedLoad)
 for _, player in Players:GetPlayers() do
-	task.spawn(load, player) -- in case this module loads after players joined
+	task.spawn(trackedLoad, player) -- in case this module loads after players joined
 end
 
 Players.PlayerRemoving:Connect(function(player)
@@ -725,9 +781,6 @@ game:BindToClose(function()
 	for player in cache do
 		table.insert(players, player)
 	end
-	if #players == 0 then
-		return
-	end
 	local remaining = #players
 	for _, player in players do
 		task.spawn(function()
@@ -736,11 +789,16 @@ game:BindToClose(function()
 		end)
 	end
 	local deadline = os.clock() + SHUTDOWN_BUDGET
-	while remaining > 0 and os.clock() < deadline do
+	while (remaining > 0 or pendingLoads > 0) and os.clock() < deadline do
 		task.wait(0.1)
 	end
-	if remaining > 0 then
-		warn(("[Profiles] BindToClose timed out with %d profile(s) still saving"):format(remaining))
+	if remaining > 0 or pendingLoads > 0 then
+		warn(
+			("[Profiles] BindToClose timed out with %d profile(s) still saving, %d still loading"):format(
+				remaining,
+				pendingLoads
+			)
+		)
 	end
 end)
 

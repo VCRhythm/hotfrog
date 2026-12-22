@@ -4039,3 +4039,18 @@ report: none
 seen: none (a console warning, nothing on screen)
 owed: none
 leftover: none — an artefact of a test run, nothing to fix
+
+## b-20261222-114430-1yd7  fixed  2026-12-22 12:04
+note: Player who leaves while Profiles.load is still waiting is cached after they are gone, so their session lock is held until the server shuts down
+cause: PlayerRemoving finds nothing to release while load() is still yielding, so load() resumed afterwards, cached the departed player, fired Loaded and left this server's lock in the store (autosave then kept re-stamping it)
+change: load() stops retrying, never stamps or steals, and returns without caching once the player has left; if it had stamped, it removes the lock only when this server owns it and that user is not back here, writing the stored profile back as read. BindToClose also waits, within its budget, for pending loads. unwrapProfile returns nil for a lock-only record, so a first-time player's lock is never nested in their profile.
+files: src/server/Profiles.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass on the final file, run by fixer and reviewer
+verified: yes: Studio Play on the real store. Before the unwrapProfile repair, the test player was kicked after the stamp and the lock cleared with the saved score kept, not cached (temporary lines, since removed); on the final file, a normal join loaded and leaving released the lock. Fake store in Play only: first-time player and both older save formats (final file); retry waits, same-server rejoin, another server's lock and BindToClose (before the repair); the old bug itself. Not run: a live server
+studio: Hot Frog (place 114911935371092), Play stopped, Edit mode confirmed
+report: none
+review: concern: for a first-time player the release stored the lock inside the profile (harmless, but junk in a save); checked: the diff, all of Profiles.luau, stylua, selene, luau_check, rojo build
+re-review: looks-right; checked: the repaired diff, every unwrapProfile caller and record shape, git history for older save formats (none reads real progress as empty), the same four commands; by reading, no DataStore run
+followups: b-20261222-120424-7id2, b-20261222-120425-j4b9
+owed: none
+leftover: rarer lock cases found by reading, not caused by this fix: b-20261222-120424-7id2 (quick rejoin to the same server), b-20261222-120425-j4b9 (load finishing during shutdown)
