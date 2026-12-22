@@ -4026,3 +4026,16 @@ studio: Hot Frog 114911935371092, Play stopped
 report: none
 review: n/a
 owed: none
+
+## b-20261222-115339-fhhd  ignored  2026-12-22 12:01
+note: AUTO warning (server): [Profiles] fake-3 (-3): session lock still held by other-server after waiting -- proceeding anyway.
+cause: made by the loop's own test for b-20261222-114430-1yd7: its stub run of the old load() used a fake player (fake-3, user id -3) and a made-up "other-server" lock in an in-memory store, and the auto reporter filed the warning. No real player or server was involved.
+change: none; no ignore pattern added. The suppressed fingerprint names the fake player and "other-server", so real lock warnings still file.
+files: none
+test: none
+verified: n/a
+review: n/a
+report: none
+seen: none (a console warning, nothing on screen)
+owed: none
+leftover: none — an artefact of a test run, nothing to fix
