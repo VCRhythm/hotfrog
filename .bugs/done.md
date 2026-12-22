@@ -4113,7 +4113,7 @@ re-review: looks-right; checked: the repaired diff in both files; that case, the
 followups: b-20261222-130535-ul7z, b-20261222-122753-2lmw, b-20261222-122938-apuv
 owed: none
 not-tried: 2026-12-22 b-20261222-130535-ul7z — the rejoin and receipt cases ran only on a fake store; a scratch store on the real service comes next
-leftover: b-20261222-130535-ul7z (the same cases on a real DataStore with scratch keys). Accepted: a grant whose save did not land stays visible until the next load; during a rollout with old servers, a rare mix of an unsaved grant and an old-format receipt can add two balances (very unlikely, favours the player)
+leftover: none — the rejoin and receipt cases were re-run on the real DataStore in b-20261222-130535-ul7z and passed; what remains is a real purchase on a live server, which the loop cannot make because it spends Robux on the user's account. Accepted: a grant whose save did not land stays visible until the next load; during a rollout with old servers, a rare mix of an unsaved grant and an old-format receipt can add two balances (very unlikely, favours the player)
 
 ## b-20261222-122753-2lmw  fixed  2026-12-22 13:05
 note: Run the save-lock race cases in Studio Play: quick same-server rejoin, and a load finishing during shutdown
