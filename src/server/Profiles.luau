@@ -13,7 +13,8 @@
 --     drop an owned skin, or lose a processed purchase receipt.
 --   * A small session lock (owner = this server's JobId, stamped with os.time())
 --     rides along in the same record so a player rejoining a new server before
---     the old one's save lands doesn't load stale data out from under it.
+--     the old one's save lands doesn't load stale data out from under it. A rejoin
+--     to the same server starts from the previous visit's in-memory state.
 --   * DataStore calls are retried with exponential backoff; a profile that never
 --     manages to load is marked non-saveable (Profiles.loadFailed) so it can't
 --     later stomp the player's real data with a fresh default.
@@ -34,7 +35,7 @@ export type Profile = {
 	flys: number,
 	owned: { [number]: boolean },
 	selected: number,
-	applied: { [string]: boolean }, -- processed Developer Product receipt ids
+	applied: { [string]: number | boolean }, -- receipt id -> Flys granted (true: older record)
 	giftSeed: number,
 	lastGift: number,
 	musicOn: boolean, -- Unity VariableManager.IsPlayingMusic
@@ -55,7 +56,14 @@ export type Profile = {
 -- `visit` numbers this server's loads: a same-server rejoin shares `owner`, so it
 -- is what tells one visit's lock from another's. Older servers neither write nor read it.
 type StoredLock = { owner: string, at: number, visit: number? }
-type Visit = { id: number, stamped: boolean, released: boolean }
+type Visit = {
+	id: number,
+	stamped: boolean,
+	released: boolean,
+	superseded: boolean, -- a later visit's load took over: write nothing more
+	saved: boolean, -- the final save landed
+	pending: number, -- saves in flight
+}
 type StoredRecord = { profile: any, lock: StoredLock? }
 
 local store = DataStoreService:GetDataStore("HotfrogProfiles_v1")
@@ -72,6 +80,10 @@ local loadFailed: { [Player]: boolean } = {}
 local loadedEvent = Instance.new("BindableEvent")
 local visits: { [Player]: Visit } = {} -- set alongside cache
 local lastVisitId = 0
+-- The newest loaded visit's live profile (by UserId), until its final save has
+-- landed and no save is pending: a rejoin to this server starts from it. Set at
+-- load, so it is there even if PlayerRemoving runs after the next load.
+local latest: { [number]: { profile: Profile, visit: Visit } } = {}
 
 local Profiles = {}
 Profiles.Loaded = loadedEvent.Event -- fires (player, profile) once a profile is ready
@@ -196,7 +208,7 @@ local function reconcile(p: Profile, data: any)
 	if type(data.applied) == "table" then
 		for k, v in pairs(data.applied) do
 			if v then
-				p.applied[tostring(k)] = true
+				p.applied[tostring(k)] = if type(v) == "number" then v else true
 			end
 		end
 	end
@@ -319,8 +331,8 @@ local function mergeForSave(old: any, p: Profile, visit: Visit): StoredRecord
 	for id in pairs(p.owned) do
 		merged.owned[id] = true
 	end
-	for id in pairs(p.applied) do
-		merged.applied[id] = true
+	for id, v in pairs(p.applied) do
+		merged.applied[id] = v
 	end
 
 	local oldProfile = unwrapProfile(old)
@@ -372,11 +384,38 @@ local function mergeForSave(old: any, p: Profile, visit: Visit): StoredRecord
 		-- a stale record may still hold the retired Blue Frog: carry it as the tint
 		migrateBlueFrog(merged)
 		if type(oldProfile.applied) == "table" then
+			-- A grant the store holds and this copy never had is added to its
+			-- balance, and the copy adopts it, so flys and applied stay a pair.
+			local missing, unknown = 0, false
 			for k, v in pairs(oldProfile.applied) do
 				if v then
-					merged.applied[tostring(k)] = true
+					local id = tostring(k)
+					if not p.applied[id] then
+						p.applied[id] = v
+						if type(v) == "number" then
+							missing += v
+						else
+							unknown = true
+						end
+					end
+					if type(merged.applied[id]) ~= "number" then
+						merged.applied[id] = v
+					end
 				end
 			end
+			if unknown then
+				-- No amount recorded: only the stored balance holds that grant. If
+				-- this copy also has one the store lacks, add both (restoring a
+				-- spend beats losing a purchase).
+				local unstored = false
+				for id in pairs(p.applied) do
+					unstored = unstored or not oldProfile.applied[id]
+				end
+				merged.flys = (tonumber(oldProfile.flys) or 0) + (if unstored then p.flys else 0)
+			else
+				merged.flys += missing
+			end
+			p.flys = merged.flys
 		end
 		-- Bought tints are a union, like owned skins.
 		if type(oldProfile.ownedTints) == "table" then
@@ -437,6 +476,7 @@ local function doSave(player: Player, release: boolean): boolean
 		return false
 	end
 	local visit = visits[player]
+	local userId = player.UserId
 	local key = keyFor(player)
 	if loadFailed[player] then
 		-- A stamp can commit and still error, leaving a lock behind a failed load.
@@ -447,12 +487,33 @@ local function doSave(player: Player, release: boolean): boolean
 	end
 	-- Sticky: a save still queued behind the final one must not lock the key again.
 	visit.released = visit.released or release
+	if release then
+		visit.saved = false
+	end
+	visit.pending += 1
+	local dropped = false
 	local ok = withRetry(function()
 		store:UpdateAsync(key, function(old: any)
+			-- A later visit took over this one's state: writing it now could undo
+			-- what that visit changed (e.g. give back spent Flys).
+			local lock = unwrapLock(old)
+			dropped = visit.superseded or (lock ~= nil and lock.owner == SESSION_ID and (lock.visit or 0) > visit.id)
+			if dropped then
+				return nil
+			end
 			return mergeForSave(old, p, visit)
 		end)
 	end, SAVE_ATTEMPTS, SAVE_RETRY_BASE, "save for " .. key)
-	return ok
+	visit.pending -= 1
+	if release and ok and not dropped then
+		visit.saved = true
+	end
+	local kept = latest[userId]
+	if kept and kept.visit == visit and visit.saved and visit.pending == 0 then
+		latest[userId] = nil
+	end
+	-- A dropped save must not acknowledge a purchase.
+	return ok and not dropped
 end
 
 -- Roblox throttles writes to one key to roughly one per 6 s; several services
@@ -633,7 +694,14 @@ local function load(player: Player)
 		return
 	end
 	lastVisitId += 1
-	local visit: Visit = { id = lastVisitId, stamped = false, released = false }
+	local visit: Visit = {
+		id = lastVisitId,
+		stamped = false,
+		released = false,
+		superseded = false,
+		saved = false,
+		pending = 0,
+	}
 
 	if apiAccessDisabled then
 		local p = defaultProfile()
@@ -645,7 +713,8 @@ local function load(player: Player)
 	end
 
 	local key = keyFor(player)
-	local data: any = nil
+	local data: any = nil -- the stored value as last read
+	local loaded: any = nil -- the profile this visit starts from
 	local everSucceeded = false
 	local lastErr: any = nil
 
@@ -665,11 +734,14 @@ local function load(player: Player)
 			break
 		end
 		local free = false
+		local wrote = false
+		local written: any = nil
 		local forceSteal = attempt == LOAD_ATTEMPTS
 		local ok, result = pcall(function()
 			local seen: any = nil
 			store:UpdateAsync(key, function(old: any)
 				seen = old
+				wrote = false
 				if hasLeft(player) then
 					return nil -- never stamp or steal for a player who is gone
 				end
@@ -694,8 +766,17 @@ local function load(player: Player)
 					return nil
 				end
 				visit.stamped = true -- some attempt tried to write our lock
+				wrote = true
+				written = unwrapProfile(old)
+				-- Back on this server before the last visit's final save landed
+				-- (the lock is still ours): store its final state with the stamp.
+				-- Any other lock value means another server has written since.
+				local kept = latest[player.UserId]
+				if kept and lock and lock.owner == SESSION_ID then
+					written = mergeForSave(old, kept.profile, visit).profile
+				end
 				return {
-					profile = unwrapProfile(old),
+					profile = written,
 					lock = { owner = SESSION_ID, at = os.time(), visit = visit.id },
 				}
 			end)
@@ -704,6 +785,12 @@ local function load(player: Player)
 		if ok then
 			everSucceeded = true
 			data = result
+			loaded = if wrote then written else unwrapProfile(result)
+			local kept = latest[player.UserId]
+			if wrote and kept and kept.visit.id < visit.id then
+				kept.visit.superseded = true
+				latest[player.UserId] = nil
+			end
 			if free or forceSteal then
 				break
 			end
@@ -735,6 +822,11 @@ local function load(player: Player)
 		loadFailed[player] = true
 		player:SetAttribute("ProfileLoadFailed", true)
 		local p = defaultProfile()
+		local kept = latest[player.UserId]
+		if kept then
+			-- Show what this server still holds; it stays held for a later visit.
+			reconcile(p, kept.profile)
+		end
 		grantDefaultSkins(p)
 		visits[player] = visit
 		cache[player] = p
@@ -758,10 +850,14 @@ local function load(player: Player)
 	end
 
 	local p = defaultProfile()
-	reconcile(p, unwrapProfile(data))
+	reconcile(p, loaded)
 	grantDefaultSkins(p)
 	visits[player] = visit
 	cache[player] = p
+	local kept = latest[player.UserId]
+	if not kept or kept.visit.id < visit.id then
+		latest[player.UserId] = { profile = p, visit = visit }
+	end
 	loadedEvent:Fire(player, p)
 end
 

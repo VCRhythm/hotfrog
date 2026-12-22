@@ -4097,3 +4097,46 @@ review: looks-right; checked: the diff, the whole file, the only importer (uploa
 followups: b-20261222-123749-p26m (scare list, held: its copy of the tool has the same line)
 owed: none
 leftover: none
+
+## b-20261222-122239-o6bj  fixed  2026-12-22 13:05
+note: Flys earned or spent just before a quick rejoin to the same server can be undone, because the new visit loads before the old visit's final save lands
+cause: a rejoin to the same server read the stored record while the old visit's final save was still in flight or had not landed, so the new visit started stale and its saves overwrote the balance, selections, gift timer and settings
+change: Profiles keeps the newest visit's live profile until its final save lands, a rejoin starts from it, and an older visit's late save writes nothing. Paid receipts now store the Flys they granted, and SkinService records grant and receipt together, never undoes them and answers Granted only after a save has landed; a merge that meets a receipt it lacks adds that amount.
+files: src/server/Profiles.luau, src/server/SkinService.server.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass on the final files, run by fixer and reviewer
+verified: partly: 30 cases passed in Studio Play on the final synced files and under lune, all with a fake store and fake players: quick rejoins, late and unsuccessful saves, late leave, shutdown, and receipts delivered again. On the real store only an ordinary join and leave ran: Flys 1525 and best score 291 unchanged, lock gone. Not run: a rejoin on a real store, a real purchase, a live server
+studio: Hot Frog (place 114911935371092), 3 Plays, all stopped, Edit mode confirmed, place not saved or published
+report: none
+review: fail: the first version could acknowledge a paid Fly pack whose Flys were lost when saves went wrong during a rejoin; checked: the diff, all of Profiles.luau, its callers, own lune scripts on the old and new code, the four checks
+break-check: receipt save and final save error, the rejoin stamp commits but errors, the old receipt save is dropped and rolled back, the load retries: 0 Flys with the receipt marked applied (100 on the old code)
+re-review: looks-right; checked: the repaired diff in both files; that case, the late leave, repeated and simultaneous receipts, mixed old and new servers, unsuccessful loads and memory growth, run under lune with the real receipt handler; the four checks again
+followups: b-20261222-130535-ul7z, b-20261222-122753-2lmw, b-20261222-122938-apuv
+owed: none
+not-tried: 2026-12-22 b-20261222-130535-ul7z — the rejoin and receipt cases ran only on a fake store; a scratch store on the real service comes next
+leftover: b-20261222-130535-ul7z (the same cases on a real DataStore with scratch keys). Accepted: a grant whose save did not land stays visible until the next load; during a rollout with old servers, a rare mix of an unsaved grant and an old-format receipt can add two balances (very unlikely, favours the player)
+
+## b-20261222-122753-2lmw  fixed  2026-12-22 13:05
+note: Run the save-lock race cases in Studio Play: quick same-server rejoin, and a load finishing during shutdown
+cause: check only: the cases had run only outside Studio
+change: none
+files: none
+test: the 30-case scenario script run for b-20261222-122239-o6bj; every lock case passes
+verified: yes: Studio Play on the final synced module's own source (length and hash matched the file), with the scratch store the check asked for: a load finishing after BindToClose listed its players was saved and unlocked, and each visit released only its own lock. The shutdown handler was called directly; no server was really closed
+studio: Hot Frog (place 114911935371092), 3 Plays, all stopped, Edit mode confirmed, place not saved or published
+report: none
+review: n/a
+owed: none
+leftover: none
+
+## b-20261222-122938-apuv  fixed  2026-12-22 13:05
+note: Run the quick same-server rejoin lock cases in Studio Play
+cause: check only: the cases had run only outside Studio
+change: none
+files: none
+test: the 30-case scenario script run for b-20261222-122239-o6bj; every rejoin case passes
+verified: yes: Studio Play on the final synced module's own source, with the scratch store the check asked for: leave mid-load, rejoin and leave again, several fast rejoins, and a late final save with the new visit present or gone. The new visit's lock and data were kept each time
+studio: Hot Frog (place 114911935371092), 3 Plays, all stopped, Edit mode confirmed, place not saved or published
+report: none
+review: n/a
+owed: none
+leftover: none
