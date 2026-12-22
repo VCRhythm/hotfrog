@@ -21,6 +21,7 @@ local UIKit = require(script.Parent.ui.UIKit)
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ProfileChanged = remotes:WaitForChild("ProfileChanged") :: RemoteEvent
+local GetProfile = remotes:WaitForChild("GetProfile") :: RemoteFunction
 local SelectSkin = remotes:WaitForChild("SelectSkin") :: RemoteEvent
 local BuyWithFlys = remotes:WaitForChild("BuyWithFlys") :: RemoteFunction
 local BuyTint = remotes:WaitForChild("BuyTint") :: RemoteFunction
@@ -651,7 +652,7 @@ end)
 
 openStoreEvent.Event:Connect(openStore)
 
-ProfileChanged.OnClientEvent:Connect(function(p)
+local function applyProfile(p: any)
 	-- `owned` arrives under string keys (SkinService forClient)
 	local owned: { [number]: boolean } = {}
 	for key in p.owned do
@@ -661,6 +662,19 @@ ProfileChanged.OnClientEvent:Connect(function(p)
 	profile = p
 	if storeOpen then
 		refreshStore()
+	end
+end
+ProfileChanged.OnClientEvent:Connect(applyProfile)
+
+-- The join-time push can go to other scripts' connections before the one above
+-- exists, so pull once too, unless a push already landed (as GameClient does).
+-- nil = not loaded yet: the push is still to come.
+task.spawn(function()
+	local ok, p = pcall(function()
+		return GetProfile:InvokeServer()
+	end)
+	if ok and p and not profile then
+		applyProfile(p)
 	end
 end)
 

@@ -4171,3 +4171,19 @@ owed: o-20261222-132756-j8px
 followups: b-20261222-132816-m1ve (whether players who lost bought skins get anything back)
 leftover: none
 
+
+## b-20261222-132507-580l  fixed  2026-12-22 13:35
+note: Shop has no profile if the join-time ProfileChanged push beats StoreUI's connection: it connects after several WaitForChild calls and never pulls GetProfile (found by reading, not reproduced)
+cause: StoreUI learned the profile only from the ProfileChanged push and connected after several waits, so a join push already delivered to earlier listeners left it with no profile until another push
+change: the push handler is now applyProfile, and after connecting it StoreUI pulls GetProfile once, using the result only when it is not nil and no push has landed (the pattern of b-20260921-114520-qvqh and b-20260921-112735-t2ly)
+files: src/client/StoreUI.client.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: yes: one Studio Play with the real profile, remotes and Shop, and the missed push staged by starting late copies of the script after the join push had gone. The old code showed the worn Hot Frog as Locked with no swatches; the new code showed it as Selected with 7 swatches, with no further push. Not run: a normal join that happens to miss the push, a profile that has not loaded yet, and a push landing during the pull (read in the code by fixer and reviewer)
+studio: Hot Frog (place 114911935371092), 1 Play, stopped, Edit mode confirmed, place not saved or published
+seen: .bugs/attachments/b-20261222-132507-580l-1.png (old code: Locked), .bugs/attachments/b-20261222-132507-580l-2.png (new code: Selected, with swatches)
+report: none
+review: looks-right; checked: the diff and all of StoreUI, SkinService's GetProfile and pushes, GameClient's pull, the profile load path, ordering of pull and push, key conversion, both pictures, the four checks again
+owed: none
+followups: b-20261222-133302-m5uf (the same gap for the music setting), b-20261222-133303-zw03 (the same gap for the Gift countdown)
+leftover: none
+
