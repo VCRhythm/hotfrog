@@ -28,6 +28,7 @@ local BuyTint = remotes:WaitForChild("BuyTint") :: RemoteFunction
 local SelectTint = remotes:WaitForChild("SelectTint") :: RemoteEvent
 local ClaimGift = remotes:WaitForChild("ClaimGift") :: RemoteFunction
 local GiftStatus = remotes:WaitForChild("GiftStatus") :: RemoteEvent
+local GetGiftStatus = remotes:WaitForChild("GetGiftStatus") :: RemoteFunction
 local RunStateChanged = remotes:WaitForChild("RunStateChanged") :: RemoteEvent
 
 -- doc 15 (menus-and-input): a tiny bridge so MenuClient can open/close THIS
@@ -712,10 +713,22 @@ local readyAt = math.huge
 local serverNowAtRecv = 0
 local clockAtRecv = os.clock()
 
-GiftStatus.OnClientEvent:Connect(function(nextAt, now)
+local function applyGiftStatus(nextAt: any, now: any)
 	readyAt = tonumber(nextAt) or math.huge
 	serverNowAtRecv = tonumber(now) or 0
 	clockAtRecv = os.clock()
+end
+GiftStatus.OnClientEvent:Connect(applyGiftStatus)
+
+-- Same missed-push gap as the profile above: pull once, unless a push already
+-- landed. nil = profile not loaded yet: the push is still to come.
+task.spawn(function()
+	local ok, nextAt, now = pcall(function()
+		return GetGiftStatus:InvokeServer()
+	end)
+	if ok and nextAt and readyAt == math.huge then
+		applyGiftStatus(nextAt, now)
+	end
 end)
 
 giftButton.Activated:Connect(function()
@@ -731,7 +744,10 @@ task.spawn(function()
 	while true do
 		local estServerNow = serverNowAtRecv + (os.clock() - clockAtRecv)
 		local remaining = readyAt - estServerNow
-		if remaining <= 0 then
+		if readyAt == math.huge then -- gift time not known yet
+			giftButton.Text = "Gift"
+			giftButton.BackgroundColor3 = DARK
+		elseif remaining <= 0 then
 			giftButton.Text = "Gift!"
 			giftButton.BackgroundColor3 = ACCENT
 		else

@@ -4203,3 +4203,19 @@ owed: none
 followups: b-20261222-133721-ier2 (label and sound can still disagree when a toggle crosses an older push or comes before the profile loads; there before this change)
 leftover: none
 
+
+## b-20261222-133303-zw03  fixed  2026-12-22 13:40
+note: Gift button countdown can stay at its math.huge sentinel: StoreUI takes the gift time only from the GiftStatus push and never calls GetGiftStatus, unlike MenuClient (found by reading)
+cause: StoreUI learned the gift time only from the one-shot GiftStatus push, so a missed push left the time at math.huge and the label printed infinity as a number
+change: after connecting to GiftStatus, StoreUI pulls GetGiftStatus once and uses the answer only when no push has set a time (as MenuClient does since b-20260921-110937-uesm); while no time is known the button reads Gift in white, with no number and no ready colour
+files: src/client/StoreUI.client.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: yes: one Studio Play with the real server, saved profile and gift answer, and the missed push staged by late copies of the script. The old code showed Gift -9223372036854775808:-9223372036854775808; the new code showed Gift! in green, and the gift is ready. With staged server answers: no answer yet and an empty answer both showed Gift in white, a later push started the countdown, and a slow answer did not replace a newer push. Not run: a normal join that happens to miss the push, and a claim (the button was never clicked; the claim code is unchanged)
+studio: Hot Frog (place 114911935371092), 1 Play, stopped, Edit mode confirmed, place not saved or published
+seen: .bugs/attachments/b-20261222-133303-zw03-1.png (old code: garbled number), .bugs/attachments/b-20261222-133303-zw03-2.png (new code, time not known yet: Gift)
+report: none
+review: looks-right; checked: the diff, every reader of the gift time, GiftService's push and answer, the click handler, load order, both pictures, the four checks again
+owed: none
+followups: none
+leftover: none
+
