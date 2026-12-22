@@ -4067,6 +4067,7 @@ report: none
 review: looks-right; checked: the diff, all of Profiles.luau, the purchase paths in SkinService, every Profiles caller, the four checks above, and its own fake-store run with the old module as the second server. Noted for a rollout: an old server's late save can leave a lock with no visit number that the new server no longer clears; no data is lost, but a rejoin within 300 s waits about 15 s
 followups: b-20261222-122753-2lmw, b-20261222-122239-o6bj
 owed: none
+not-tried: 2026-12-22 b-20261222-122753-2lmw — the rejoin race was run only in the fake store outside Studio, because Studio refused to fetch the old source for the comparison
 leftover: b-20261222-122753-2lmw (run the race cases in Studio); b-20261222-122239-o6bj (Flys can go back on a quick rejoin, also on the old code)
 
 ## b-20261222-120425-j4b9  fixed  2026-12-22 12:27
@@ -4081,4 +4082,5 @@ report: none
 review: looks-right; checked: as on b-20261222-120424-7id2; players loaded before and during BindToClose ended unlocked in its fake-store run; the 25 s budget was checked by reading only
 followups: b-20261222-122753-2lmw
 owed: none
+not-tried: 2026-12-22 b-20261222-122753-2lmw — the shutdown race was run only in the fake store outside Studio, because Studio refused to fetch the old source for the comparison
 leftover: b-20261222-122753-2lmw (run the shutdown case in Studio)
