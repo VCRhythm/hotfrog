@@ -4054,3 +4054,31 @@ re-review: looks-right; checked: the repaired diff, every unwrapProfile caller a
 followups: b-20261222-120424-7id2, b-20261222-120425-j4b9
 owed: none
 leftover: rarer lock cases found by reading, not caused by this fix: b-20261222-120424-7id2 (quick rejoin to the same server), b-20261222-120425-j4b9 (load finishing during shutdown)
+
+## b-20261222-120424-7id2  fixed  2026-12-22 12:27
+note: Quick rejoin to the same server can leave a save lock behind or drop the new visit's lock, because the lock owner names the server, not the visit
+cause: a session lock named only the server (JobId), so two visits by one player to the same server could not tell their locks apart: the departed load skipped its release because the user was back, and the old visit's final save cleared the new visit's lock
+change: the lock carries a per-server visit number, and a release removes only that visit's own lock, including after a load whose stamp committed and then errored. Saves no longer replace or clear another server's or a later visit's live lock (before, any save did), and a save queued behind the final one cannot lock the key again.
+files: src/server/Profiles.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: partly: both rejoin orders were reproduced on the old code and pass on the new one, but only against an in-memory store under lune, outside Studio. On the real store in Studio Play, an ordinary join and leave stamped the lock, cleared it and kept the saved score and Flys. Not run: the rejoin cases in Studio, a live server, or old and new servers side by side
+studio: Hot Frog (place 114911935371092), 2 Plays, stopped, Edit mode confirmed
+report: none
+review: looks-right; checked: the diff, all of Profiles.luau, the purchase paths in SkinService, every Profiles caller, the four checks above, and its own fake-store run with the old module as the second server. Noted for a rollout: an old server's late save can leave a lock with no visit number that the new server no longer clears; no data is lost, but a rejoin within 300 s waits about 15 s
+followups: b-20261222-122753-2lmw, b-20261222-122239-o6bj
+owed: none
+leftover: b-20261222-122753-2lmw (run the race cases in Studio); b-20261222-122239-o6bj (Flys can go back on a quick rejoin, also on the old code)
+
+## b-20261222-120425-j4b9  fixed  2026-12-22 12:27
+note: A player whose profile finishes loading while the server is shutting down can be left unsaved and still locked
+cause: BindToClose listed the cached players once, so a load finishing afterwards was never saved or released, and the handler returned as soon as no load was pending
+change: BindToClose sets a shuttingDown flag, and a load that finishes after that does the final save and release before it stops counting as pending, so the existing 25 s wait covers it
+files: src/server/Profiles.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: partly: reproduced on the old code and passes on the new one, but only against an in-memory store under lune, outside Studio. The Studio Play on the real store covered an ordinary join and leave, not a load in progress at shutdown. Not run: a live server
+studio: Hot Frog (place 114911935371092), 2 Plays, stopped, Edit mode confirmed
+report: none
+review: looks-right; checked: as on b-20261222-120424-7id2; players loaded before and during BindToClose ended unlocked in its fake-store run; the 25 s budget was checked by reading only
+followups: b-20261222-122753-2lmw
+owed: none
+leftover: b-20261222-122753-2lmw (run the shutdown case in Studio)

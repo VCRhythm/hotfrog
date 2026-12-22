@@ -52,7 +52,10 @@ export type Profile = {
 -- What actually lives at the DataStore key: the profile plus the session lock.
 -- (Older saves from before this record wrapper existed are a bare Profile-shaped
 -- table at the top level; `unwrap` below handles both.)
-type StoredLock = { owner: string, at: number }
+-- `visit` numbers this server's loads: a same-server rejoin shares `owner`, so it
+-- is what tells one visit's lock from another's. Older servers neither write nor read it.
+type StoredLock = { owner: string, at: number, visit: number? }
+type Visit = { id: number, stamped: boolean, released: boolean }
 type StoredRecord = { profile: any, lock: StoredLock? }
 
 local store = DataStoreService:GetDataStore("HotfrogProfiles_v1")
@@ -67,6 +70,8 @@ local periodBest: { [Player]: PeriodBest } = {}
 local cache: { [Player]: Profile } = {}
 local loadFailed: { [Player]: boolean } = {}
 local loadedEvent = Instance.new("BindableEvent")
+local visits: { [Player]: Visit } = {} -- set alongside cache
+local lastVisitId = 0
 
 local Profiles = {}
 Profiles.Loaded = loadedEvent.Event -- fires (player, profile) once a profile is ready
@@ -235,6 +240,10 @@ local function unwrapLock(data: any): StoredLock?
 	return nil
 end
 
+local function ownsLock(lock: StoredLock, visit: Visit): boolean
+	return lock.owner == SESSION_ID and lock.visit == visit.id
+end
+
 -- Runs `fn` up to `attempts` times with exponential backoff (base, base*2, ...),
 -- warning with `context` on final failure. Mirrors pcall's (ok, result) shape.
 local function withRetry(fn: () -> any, attempts: number, base: number, context: string): (boolean, any)
@@ -284,7 +293,7 @@ end)
 -- Build the record to write for `p`, merging onto whatever `old` (the value
 -- UpdateAsync just handed us) already holds so a stale/slow writer can never
 -- lower highScore, bugsCaught or jarFlys, drop an owned skin or tint, or un-apply a receipt.
-local function mergeForSave(old: any, p: Profile, release: boolean): StoredRecord
+local function mergeForSave(old: any, p: Profile, visit: Visit): StoredRecord
 	local merged: Profile = {
 		highScore = p.highScore,
 		flys = p.flys,
@@ -379,10 +388,22 @@ local function mergeForSave(old: any, p: Profile, release: boolean): StoredRecor
 		end
 	end
 
-	return {
-		profile = merged,
-		lock = if release then nil else { owner = SESSION_ID, at = os.time() },
-	}
+	-- Release only this visit's lock. A running visit stamps its own, but never
+	-- over a later visit's or another server's live one.
+	local lock = unwrapLock(old)
+	if visit.released then
+		if lock and ownsLock(lock, visit) then
+			lock = nil
+		end
+	elseif
+		not lock
+		or os.time() - lock.at >= LOCK_STALE_SECONDS
+		or (lock.owner == SESSION_ID and (lock.visit or 0) <= visit.id)
+	then
+		lock = { owner = SESSION_ID, at = os.time(), visit = visit.id }
+	end
+
+	return { profile = merged, lock = lock }
 end
 
 function Profiles.get(player: Player): Profile?
@@ -396,18 +417,39 @@ function Profiles.loadFailed(player: Player): boolean
 	return loadFailed[player] == true
 end
 
+-- Drop `visit`'s lock when there is nothing of its own to save. Only removes it:
+-- the stored profile is written back as read, never from memory.
+local function releaseLock(key: string, visit: Visit)
+	withRetry(function()
+		store:UpdateAsync(key, function(old: any)
+			local lock = unwrapLock(old)
+			if not lock or not ownsLock(lock, visit) then
+				return nil
+			end
+			return { profile = unwrapProfile(old) }
+		end)
+	end, SAVE_ATTEMPTS, SAVE_RETRY_BASE, "lock release for " .. key)
+end
+
 local function doSave(player: Player, release: boolean): boolean
 	local p = cache[player]
-	if not p then
+	if not p or apiAccessDisabled then
 		return false
 	end
-	if apiAccessDisabled or loadFailed[player] then
-		return false
-	end
+	local visit = visits[player]
 	local key = keyFor(player)
+	if loadFailed[player] then
+		-- A stamp can commit and still error, leaving a lock behind a failed load.
+		if release and visit.stamped then
+			releaseLock(key, visit)
+		end
+		return false
+	end
+	-- Sticky: a save still queued behind the final one must not lock the key again.
+	visit.released = visit.released or release
 	local ok = withRetry(function()
 		store:UpdateAsync(key, function(old: any)
-			return mergeForSave(old, p, release)
+			return mergeForSave(old, p, visit)
 		end)
 	end, SAVE_ATTEMPTS, SAVE_RETRY_BASE, "save for " .. key)
 	return ok
@@ -580,22 +622,6 @@ local function hasLeft(player: Player): boolean
 	return player.Parent ~= Players
 end
 
--- Drop the lock a departed player's load() stamped. Only removes it: the stored
--- profile is written back as read, never from memory.
-local function releaseAbandonedLock(player: Player)
-	local key = keyFor(player)
-	withRetry(function()
-		store:UpdateAsync(key, function(old: any)
-			local lock = unwrapLock(old)
-			-- The same user back on this server shares SESSION_ID: the lock is theirs now.
-			if not lock or lock.owner ~= SESSION_ID or Players:GetPlayerByUserId(player.UserId) then
-				return nil
-			end
-			return { profile = unwrapProfile(old) }
-		end)
-	end, SAVE_ATTEMPTS, SAVE_RETRY_BASE, "lock release for " .. key)
-end
-
 local function load(player: Player)
 	loadFailed[player] = nil
 	player:SetAttribute("ProfileLoadFailed", false)
@@ -606,9 +632,13 @@ local function load(player: Player)
 	if hasLeft(player) then
 		return
 	end
+	lastVisitId += 1
+	local visit: Visit = { id = lastVisitId, stamped = false, released = false }
+
 	if apiAccessDisabled then
 		local p = defaultProfile()
 		grantDefaultSkins(p)
+		visits[player] = visit
 		cache[player] = p
 		loadedEvent:Fire(player, p)
 		return
@@ -617,7 +647,6 @@ local function load(player: Player)
 	local key = keyFor(player)
 	local data: any = nil
 	local everSucceeded = false
-	local stamped = false -- some attempt tried to write our lock
 	local lastErr: any = nil
 
 	-- Fetch-and-check-lock loop: doubles as transient-error retry (a real
@@ -664,8 +693,11 @@ local function load(player: Player)
 				if not free and not forceSteal then
 					return nil
 				end
-				stamped = true
-				return { profile = unwrapProfile(old), lock = { owner = SESSION_ID, at = os.time() } }
+				visit.stamped = true -- some attempt tried to write our lock
+				return {
+					profile = unwrapProfile(old),
+					lock = { owner = SESSION_ID, at = os.time(), visit = visit.id },
+				}
 			end)
 			return seen
 		end)
@@ -685,8 +717,8 @@ local function load(player: Player)
 
 	-- Nothing below yields before cache[player] is set, so this covers every write to it.
 	if hasLeft(player) then
-		if stamped then
-			releaseAbandonedLock(player)
+		if visit.stamped then
+			releaseLock(key, visit)
 		end
 		return
 	end
@@ -704,6 +736,7 @@ local function load(player: Player)
 		player:SetAttribute("ProfileLoadFailed", true)
 		local p = defaultProfile()
 		grantDefaultSkins(p)
+		visits[player] = visit
 		cache[player] = p
 		loadedEvent:Fire(player, p)
 		return
@@ -727,6 +760,7 @@ local function load(player: Player)
 	local p = defaultProfile()
 	reconcile(p, unwrapProfile(data))
 	grantDefaultSkins(p)
+	visits[player] = visit
 	cache[player] = p
 	loadedEvent:Fire(player, p)
 end
@@ -734,9 +768,14 @@ end
 -- BindToClose waits on this: the last player leaving mid-load shuts the server
 -- down before that load has released its lock.
 local pendingLoads = 0
+local shuttingDown = false
 local function trackedLoad(player: Player)
 	pendingLoads += 1
 	load(player)
+	-- BindToClose listed its players before this load finished.
+	if shuttingDown then
+		doSave(player, true)
+	end
 	pendingLoads -= 1
 end
 
@@ -748,6 +787,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	doSave(player, true) -- final save; release the session lock
 	cache[player] = nil
+	visits[player] = nil
 	loadFailed[player] = nil
 	periodBest[player] = nil
 	lastSaveAt[player] = nil
@@ -777,6 +817,7 @@ game:BindToClose(function()
 	if apiAccessDisabled then
 		return
 	end
+	shuttingDown = true
 	local players: { Player } = {}
 	for player in cache do
 		table.insert(players, player)
