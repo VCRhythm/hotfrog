@@ -4219,3 +4219,18 @@ owed: none
 followups: none
 leftover: none
 
+
+## b-20261222-133721-ier2  fixed  2026-12-22 13:54
+note: Settings music label can disagree with the sound if a profile push crosses the player's toggle, or the toggle is clicked before the profile loads (found by reading)
+cause: MenuClient drew the label from its own copy of the setting, changed by clicks and profile pushes, while the music plays from the server-set MusicOn attribute
+change: the label now reads the MusicOn attribute and redraws when it changes; a click sends the opposite of the last value sent and does nothing until the profile has loaded; the separate music copy and the GetProfile pull added for b-20261222-133302-m5uf are gone. The label now changes when the server answers, not at the click
+files: src/client/MenuClient.client.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: yes: two Studio Plays (old code, then new) with real clicks on the Settings buttons, comparing label, attribute and music channels. The old code showed Music: On while silent after an older push, and Music: Off while music played after a dropped toggle; the new label matched the sound in both, in a normal off and on, in two quick clicks, before the profile loads and in the m5uf case. Staged: late copies of the script, stand-ins for the server's SetMusicOn that never touch the saved profile, the older push, and the not-yet-loaded state. Not run: a real slow profile load or a push that is late by itself
+studio: Hot Frog (place 114911935371092), 2 Plays, both stopped, Edit mode confirmed, place not saved or published
+seen: .bugs/attachments/b-20261222-133721-ier2-1.png (old code: Music: On while silent), .bugs/attachments/b-20261222-133721-ier2-2.png (new code: Music: Off)
+report: none
+review: looks-right; checked: the diff, every place the server sets or drops the setting, failed and slow profile loads, the last-sent value, the Fly Jar's own profile pull, both pictures, the four checks again. By reading, the real server never drops a toggle once the profile has loaded, so the dead second click seen with a staged drop cannot happen in the game
+owed: none
+followups: none
+leftover: none
