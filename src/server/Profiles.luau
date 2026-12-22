@@ -266,7 +266,14 @@ local function probeStudioAccess()
 		)
 	end
 end
-probeStudioAccess()
+-- Requiring this module must not yield: server scripts create their remotes after
+-- requiring it, and a slow first GetAsync left clients stuck in WaitForChild. So
+-- the probe runs on its own thread and load() waits for it instead.
+local studioProbed = false
+task.spawn(function()
+	probeStudioAccess()
+	studioProbed = true
+end)
 
 -- Build the record to write for `p`, merging onto whatever `old` (the value
 -- UpdateAsync just handed us) already holds so a stale/slow writer can never
@@ -565,6 +572,9 @@ local function load(player: Player)
 	loadFailed[player] = nil
 	player:SetAttribute("ProfileLoadFailed", false)
 
+	while not studioProbed do
+		task.wait()
+	end
 	if apiAccessDisabled then
 		local p = defaultProfile()
 		grantDefaultSkins(p)

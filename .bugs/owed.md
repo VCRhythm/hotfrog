@@ -26,6 +26,7 @@ kind: login
 step: Give the Open Cloud API key in .env (ROBLOX_API_KEY) the badge scope: Creator Hub -> Open Cloud -> API Keys -> that key -> Add API System 'legacy-universe.badge' -> select HotFrog -> tick Read, Write and manage-and-spend-robux -> Save (keep your IP on its allowlist). Then press Run it; free creation is capped per day, so Run it again on a later day if it stops early
 command: python tools/create_badges.py
 done-check: ! grep -q 'id = 0' src/shared/Badges.luau
+snoozed: 2026-12-23
 reopened: 2026-12-22 11:12 done-check failed: the check found nothing (it exited non-zero with no output): `! grep -q 'id = 0' src/shared/Badges.luau` (was: 2026-11-17 10:08 marked done on the fleet dashboard although the done-check failed)
 
 ## o-20261008-145601-9osr  done  2026-10-08 14:56

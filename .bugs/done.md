@@ -3935,3 +3935,94 @@ studio: none (the Play run is on b-20261222-111144-8dtb)
 report: none
 review: n/a
 owed: none
+
+## b-20261222-112133-390i  fixed  2026-12-22 11:44
+note: AUTO warning (client): Infinite yield possible on 'ReplicatedStorage.Remotes:WaitForChild("GrabStep")'
+cause: Profiles.luau ran a Studio-only GetAsync access probe in its module body, so GameServer and every other script requiring it could not create their remotes until it returned, while BugService had already made the Remotes folder. Measured at 4.6 s and 2.8 s in two Plays; that it passed 5 s on the 11:21 cold start is inferred.
+change: The probe runs on its own thread, so requiring Profiles no longer yields, and load() waits for it before reading a profile. Live servers skip the probe as before.
+files: src/server/Profiles.luau
+test: stylua --check, selene src/ (0 errors, 0 warnings), luau_check and rojo build pass on the final file, run by the fixer and again by the reviewer
+verified: yes: Studio Play in Hot Frog with a temporary 8 s delay added after the probe: the old code gave the warnings (remotes 12.6 s after probe start), the fixed code gave none (0.02 s, 32 remotes, profile loaded). The final file without the temporary lines was not replayed, and Studio API access off was only traced in code.
+studio: Hot Frog 114911935371092, both Plays stopped
+report: none
+review: looks-right; checked: the whole of Profiles.luau and the diff, its callers in SkinService and GameServer, every store path before the probe ends, API access off (by reading), no leftover instrumentation, all four checks re-run
+followups: b-20261222-114430-1yd7 (separate older bug: leaving during load keeps the session lock)
+owed: none
+leftover: b-20261222-114430-1yd7
+
+## b-20261222-112133-v4wz  duplicate  2026-12-22 11:44
+note: AUTO warning (client): Infinite yield possible on 'ReplicatedStorage.Remotes:WaitForChild("ProfileChanged")'
+duplicate-of: b-20261222-112133-390i
+cause: Same startup delay as b-20261222-112133-390i.
+change: none (fixed by b-20261222-112133-390i)
+files: none
+test: none
+verified: yes: covered by the Studio Play recorded on b-20261222-112133-390i
+studio: none (the Play run is on b-20261222-112133-390i)
+report: none
+review: n/a
+owed: none
+
+## b-20261222-112133-uevk  duplicate  2026-12-22 11:44
+note: AUTO warning (client): Infinite yield possible on 'ReplicatedStorage.Remotes:WaitForChild("LevelChanged")'
+duplicate-of: b-20261222-112133-390i
+cause: Same startup delay as b-20261222-112133-390i.
+change: none (fixed by b-20261222-112133-390i)
+files: none
+test: none
+verified: yes: covered by the Studio Play recorded on b-20261222-112133-390i
+studio: none (the Play run is on b-20261222-112133-390i)
+report: none
+review: n/a
+owed: none
+
+## b-20261222-112133-9fy3  duplicate  2026-12-22 11:44
+note: AUTO warning (client): Infinite yield possible on 'ReplicatedStorage.Remotes:WaitForChild("ScoreChanged")'
+duplicate-of: b-20261222-112133-390i
+cause: Same startup delay as b-20261222-112133-390i.
+change: none (fixed by b-20261222-112133-390i)
+files: none
+test: none
+verified: yes: covered by the Studio Play recorded on b-20261222-112133-390i
+studio: none (the Play run is on b-20261222-112133-390i)
+report: none
+review: n/a
+owed: none
+
+## b-20261222-112133-2ugl  duplicate  2026-12-22 11:44
+note: AUTO warning (client): Infinite yield possible on 'ReplicatedStorage.Remotes:WaitForChild("StartRun")'
+duplicate-of: b-20261222-112133-390i
+cause: Same startup delay as b-20261222-112133-390i.
+change: none (fixed by b-20261222-112133-390i)
+files: none
+test: none
+verified: yes: covered by the Studio Play recorded on b-20261222-112133-390i
+studio: none (the Play run is on b-20261222-112133-390i)
+report: none
+review: n/a
+owed: none
+
+## b-20261222-112133-3qd6  duplicate  2026-12-22 11:44
+note: AUTO warning (client): Infinite yield possible on 'ReplicatedStorage.Remotes:WaitForChild("GameOver")'
+duplicate-of: b-20261222-112133-390i
+cause: Same startup delay as b-20261222-112133-390i.
+change: none (fixed by b-20261222-112133-390i)
+files: none
+test: none
+verified: yes: covered by the Studio Play recorded on b-20261222-112133-390i
+studio: none (the Play run is on b-20261222-112133-390i)
+report: none
+review: n/a
+owed: none
+
+## b-20261222-112135-xayk  ignored  2026-12-22 11:44
+note: AUTO warning (server): ContentId: rbxassetid://105995471932006 failed due to: No asset content representation found while do_not_fallback_to_baseline is set to true.
+cause: Not a broken asset. The id is HotFrogTintRightHand (moderation Approved), and it loads. Studio asks for a KTX2 version first; scare's b-20261111-211710-x5m7 traced the same line to Studio 0.747, which then falls back to the normal image. That Roblox has made no KTX2 version of this image is inferred.
+change: none. No autoReport.ignore pattern was added, because a really broken asset could print the same message.
+files: none
+test: none
+verified: partly: PreloadAsync returned Success for this id in the Edit DataModel and in the Hot Frog Play client, while the warning still printed for it and other ids; the hand was not looked at on screen
+studio: Hot Frog 114911935371092, Play stopped
+report: none
+review: n/a
+owed: none
