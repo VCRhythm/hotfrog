@@ -4140,3 +4140,18 @@ report: none
 review: n/a
 owed: none
 leftover: none
+
+## b-20261222-130535-ul7z  fixed  2026-12-22 13:23
+note: Run the quick-rejoin and paid-receipt cases against a real DataStore with scratch keys (so far only a fake store)
+cause: the real DataStore keeps a numeric-key table only up to its first gap ({1, 10} is stored as {1}), and mergeForSave wrote owned skins under numeric ids, so a skin bought with Flys was gone on the next fresh load while the Flys stayed spent; the fake store had hidden it
+change: mergeForSave writes owned skins under string keys, which reconcile already reads; live profiles and old records keep working
+files: src/server/Profiles.luau
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: yes: Studio Play against the real DataStore service on a scratch store, with a copy of the synced Profiles and SkinService sources (hash matched the files): all 13 cases read back right, every lock gone. The old saves were held 4 to 5 s in 8 of them so the rejoin really read a stale record. On the old code the Flys and receipts were right, but the bought skin 10 was missing. Players and MarketplaceService were fakes; no real purchase and no live server
+studio: Hot Frog (place 114911935371092), 2 Plays, both stopped, Edit mode confirmed, place not saved or published
+report: none
+review: looks-right; checked: all of Profiles.luau and the diff, every other persisted table (none has the defect), old array-shaped records and retried saves, old and new code side by side under lune with a store that truncates the same way, the four checks again
+owed: none
+followups: b-20261222-132039-pop3 (the Shop receives the owned list cut off the same way; the publish step goes with that record)
+leftover: none
+

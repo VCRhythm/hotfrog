@@ -442,7 +442,16 @@ local function mergeForSave(old: any, p: Profile, visit: Visit): StoredRecord
 		lock = { owner = SESSION_ID, at = os.time(), visit = visit.id }
 	end
 
-	return { profile = merged, lock = lock }
+	-- The DataStore keeps a numeric-key table only up to its first gap ({1, 10}
+	-- comes back as {1}), so owned skins go in under string keys.
+	local owned: { [string]: boolean } = {}
+	for id in pairs(merged.owned) do
+		owned[tostring(id)] = true
+	end
+	local record: any = merged
+	record.owned = owned
+
+	return { profile = record, lock = lock }
 end
 
 function Profiles.get(player: Player): Profile?
