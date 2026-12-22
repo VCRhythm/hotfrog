@@ -434,3 +434,13 @@ evidence: marked done by the user, no check
 cleared: 2026-11-05 15:52 marked done on the fleet dashboard
 accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 cannot: publishing on the user's Roblox account
+
+## o-20261222-132756-j8px  open  2026-12-22 13:27
+for: b-20261222-132039-pop3
+kind: approval
+needs: studio
+step: Publish Hot Frog from the Studio window that has the place open (File > Publish to Roblox), then restart its live servers on the Creator Hub so none keeps the old code. Until then live players can lose skins they bought with Flys. The loop does not publish: it changes the live game and needs your yes
+done-check: python tools/luau_exec.py --script 'local s=game:GetService("ServerScriptService").Server; local a=s.Profiles.Source:find("owned[tostring(id)]",1,true); local b=s.SkinService.Source:find("forClient",1,true); return (a and b) and "SKINFIX_LIVE" or "OLD"' | grep -q SKINFIX_LIVE
+no-sample-check: reads the published place's own source through Open Cloud, no named file
+cannot: publishing changes the live game for players and needs the owner's approval
+filed-on: DESKTOP-7372D7R

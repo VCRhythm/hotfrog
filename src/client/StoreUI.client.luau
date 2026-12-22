@@ -652,6 +652,12 @@ end)
 openStoreEvent.Event:Connect(openStore)
 
 ProfileChanged.OnClientEvent:Connect(function(p)
+	-- `owned` arrives under string keys (SkinService forClient)
+	local owned: { [number]: boolean } = {}
+	for key in p.owned do
+		owned[tonumber(key) :: number] = true
+	end
+	p.owned = owned
 	profile = p
 	if storeOpen then
 		refreshStore()

@@ -354,6 +354,11 @@ analog), a locked/owned badge, and a context button:
 Drive the owned/locked state and Fly balance entirely from the `ProfileChanged`
 payload so the UI can't desync from the authoritative profile.
 
+In that payload (and in `GetProfile`'s) `owned` is keyed by string ids
+(`{ ["1"] = true, ["10"] = true }`): a remote keeps a numeric-key table only up
+to its first gap. `StoreUI` converts the keys back to numbers on receipt; the
+server's profile keeps numeric ids.
+
 ## Multiplayer note
 
 **Resolved by the doc-07 hardening:** frogs are now built and skinned

@@ -4155,3 +4155,19 @@ owed: none
 followups: b-20261222-132039-pop3 (the Shop receives the owned list cut off the same way; the publish step goes with that record)
 leftover: none
 
+
+## b-20261222-132039-pop3  fixed  2026-12-22 13:28
+note: Bought skins show as not owned in the Shop: the client receives profile.owned cut off at the first gap ({1,3,10} arrives as {1}), so they cannot be worn from the UI
+cause: a remote cuts a numeric-key table with gaps short, and SkinService sent the owned skins under numeric ids on both ProfileChanged and GetProfile
+change: SkinService sends a copy of the profile with owned under string keys, and StoreUI turns them back to numbers where it receives the profile; the server's live profile is unchanged
+files: src/server/SkinService.server.luau, src/client/StoreUI.client.luau, docs/roblox-port/08-frog-skins-and-store.md
+test: none (no unit tests in the project); stylua --check, selene src/ (0 errors, 0 warnings), tools/luau_check.sh and rojo build pass, run by fixer and reviewer
+verified: yes: Studio Play with real clicks on Shop, Next and Prev, on the synced files (hash matched). The real join sent skins 1, 3, 6, 7, 8 and 9, and the Shop showed Hawt Frog and Business Frog as Owned with Wear. A made-up profile sent through the real remote (owned 1, 3 and 10) showed 3 and 10 as Owned and 4 as Locked; the same profile in the old numeric form showed 3 and 10 as Locked. Buy and Wear were not pressed, and the player's stored record was the same before and after
+studio: Hot Frog (place 114911935371092), 1 Play, stopped, Edit mode confirmed, place not saved or published
+seen: .bugs/attachments/b-20261222-132039-pop3-1.png (Vampire Frog shown as Owned with Wear, from the made-up profile; the play field behind it is blank white, as in the earlier captures of b-20261013-093943-gk5k)
+report: none
+review: looks-right; checked: the diff, every sender and client reader of the profile, the copy and its nil handling, doc 08, the picture, the four checks again. It noted that a table's cut-off point may depend on how the table was built, not only on its first gap; that would explain a stored record that kept skin 3, but was not shown. String keys avoid it either way
+owed: o-20261222-132756-j8px
+followups: b-20261222-132816-m1ve (whether players who lost bought skins get anything back)
+leftover: none
+

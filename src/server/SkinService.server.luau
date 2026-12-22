@@ -51,10 +51,23 @@ local FeedJar = ensure("FeedJar", "RemoteFunction") :: RemoteFunction
 local BuyTint = ensure("BuyTint", "RemoteFunction") :: RemoteFunction
 local SelectTint = ensure("SelectTint", "RemoteEvent") :: RemoteEvent
 
+-- A remote keeps a numeric-key table only up to its first gap ({1, 3, 10}
+-- arrives as {1}), so the client gets `owned` under string keys (StoreUI turns
+-- them back). The server's own profile keeps numeric ids.
+local function forClient(p: Profiles.Profile): any
+	local owned: { [string]: boolean } = {}
+	for id in pairs(p.owned) do
+		owned[tostring(id)] = true
+	end
+	local copy: any = table.clone(p)
+	copy.owned = owned
+	return copy
+end
+
 local function push(player: Player)
 	local p = Profiles.get(player)
 	if p then
-		ProfileChanged:FireClient(player, p)
+		ProfileChanged:FireClient(player, forClient(p))
 	end
 end
 
@@ -65,7 +78,8 @@ end
 -- GetGiftStatus fix for b-20260921-110937-uesm). Clients that need the
 -- profile at startup should invoke this instead of only trusting the push.
 GetProfile.OnServerInvoke = function(player: Player)
-	return Profiles.get(player)
+	local p = Profiles.get(player)
+	return p and forClient(p)
 end
 
 -- ---------------------------------------------------------------------------
