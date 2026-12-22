@@ -3715,6 +3715,7 @@ test: python -m py_compile tools/upload_to_roblox.py ok; --dry-run --kind audio:
 verified: partly. The migration path and dry-run caching were run. A real upload, and the rawHash write and backfill save outside dry-run, were not exercised (that would be a real upload or cache write).
 review: looks-right (orchestrator inline, no reviewer subagent); checked: full git diff of tools/upload_to_roblox.py. The cache lookup moved ahead of conversion, has_id keeps the old image/asset id rule, and the dry-run never saves. Minor: the migration trusts an old mp3 even if the wav changed since, and changing ffmpeg args needs MP3_CONVERT_TAG bumped by hand.
 leftover: none — the rawHash write runs only on a real upload, which publishes assets to Roblox and is the owner's call; the next real run backfills rawHash for all audio entries
+followups: b-20261103-063444-d9xr
 
 ## b-20261104-164110-c303  blocked  2026-11-04 16:53
 note: i need to replace the thumbnails on roblox with in-game shots that look way better than what's currently up there
@@ -3841,8 +3842,9 @@ studio: Hot Frog 114911935371092, Play stopped
 seen: marketing/ingame-1.png, marketing/ingame-2.png, marketing/ingame-3.png, marketing/ingame-4.png
 review: looks-right (sonnet/medium: read make_ingame_thumbs.py against make_gameplay_thumbs.py, crop under 1px, py_compile and PIL sizes, store-page.md order matches SHOTS and every named file exists)
 hand-check: ingame-4 (fly catch) is staged: the tongue was held locally toward a fly; drop it from the upload if it reads fake
+hand-checked: 2026-12-22 11:15 moot: 276326f replaced the staged fly-catch ingame-4 with a real Space climb frame (SHOTS in tools/make_ingame_thumbs.py: space-climb-a.jpg), so nothing staged is left in the upload
 owed: o-20261105-135424-j2jp (Creator Hub thumbnail upload)
-leftover: b-20261105-135425-98f2 (Country and Space recapture)
+leftover: none — Country and Space recaptured in b-20261105-135425-98f2; the upload is owed as o-20261105-151017-pf9g (for b-20261105-135904-fbjq)
 
 ## b-20261105-134425-o59t  ignored  2026-11-05 13:55
 note: AUTO warning (server): ContentId: rbxassetid://114351282912359?r=205438 failed due to: Request asset was not found
@@ -3879,4 +3881,57 @@ verified: yes: both levels seen in Studio Play with their backdrops loaded and c
 studio: Hot Frog 114911935371092, Play stopped
 seen: marketing/ingame-3.png, marketing/ingame-4.png
 review: looks-right; checked: same review as b-20261105-135904-fbjq (shared files)
-owed: none — the shared upload step is o-20261105-151017-pf9g, filed for b-20261105-135904-fbjq
+owed: none
+
+## b-20261103-063444-d9xr  fixed  2026-11-17 08:43
+note: Confirm the first real upload_to_roblox.py run after the rawHash change backfilled rawHash for every needs_conversion audio entry in tools/asset_ids.json and re-uploaded none of them
+cause: Nobody had made a real upload run since the rawHash change (the only later write to tools/asset_ids.json, on 2026-11-05, was a --status run), so the gate had nothing to see.
+change: none to code. The loop made the run itself: a dry run of `upload_to_roblox.py --manifest tools/asset_manifest.json --kind audio` showed 0 to upload, all 32 cached. The real run then uploaded nothing (Done: 0 uploaded, 32 cached/unchanged, 0 failed, exit 0). The cache was backed up first and diffed after: the only change was rawHash added to music1 and music5, the two needs_conversion entries (that cache file is gitignored, so nothing to commit).
+files: none
+test: dry run before (0 to upload) and after the real run (`--keys music1 music5`: both cached via rawHash); `grep -q rawHash tools/asset_ids.json` passes
+verified: yes — a real run of upload_to_roblox.py against the live cache. rawHash was backfilled for both needs_conversion entries, nothing was re-uploaded, and the next pass hits the rawHash cache path
+review: n/a
+
+## b-20261117-084115-a8f3  fixed  2026-11-17 08:43
+note: Overdue check: Confirm the first real upload_to_roblox.py run after the rawHash change backfill... - expected 2026-11-10, check still fails: no output
+cause: The awaited event, a real upload run, was never coming: no new assets needed uploading, and the 2026-11-05 cache write came from a --status run. But a real run with nothing to upload still backfills rawHash, so the loop could make the event happen with no upload.
+change: none to code. The loop ran the zero-upload real audio pass and settled the waiting entry b-20261103-063444-d9xr as proven (see its record).
+files: none
+test: none
+verified: yes — the waiting gate `grep -q rawHash tools/asset_ids.json` now passes, after a real run that wrote rawHash to music1 and music5
+review: n/a
+
+## b-20261117-083843-5h96  fixed  2026-11-17 08:43
+note: Review every waiting entry on this list (1 waiting as of 2026-11-17 08:40) and decide for each whether it should still be waiting.
+cause: One entry was waiting: b-20261103-063444-d9xr, on a real upload run that nobody was going to make.
+change: none to code. b-20261103-063444-d9xr: closed with evidence. The loop made the zero-upload real audio run itself (0 uploaded, rawHash backfilled for music1 and music5), and the gate now passes. Nothing is left waiting.
+files: none
+test: none
+verified: yes — `bugloop.py pending` after the records shows no waiting entries
+review: n/a
+
+## b-20261222-111144-8dtb  fixed  2026-12-22 11:24
+note: Studio 0.751 refuses game-script HTTP to the literal 127.0.0.1 ('Request to private/reserved IP addresses is not allowed'), so in-game bug capture, screenshots and studio-ready cannot reach the listener. Change the endpoint host to localhost.
+cause: The in-game capture's endpoint (bugloop/Config.luau, and the fallback in BugReportService.luau) named the literal 127.0.0.1, which Studio 0.751 refuses for game-script HTTP according to the note; the refusal was not reproduced here because Play ran only with the fix in.
+change: Endpoint host is now localhost (same port 8644) in both files. includes pre-existing uncommitted changes in .bugs/done.md and .bugs/owed.md.
+files: bugloop/Config.luau, bugloop/server/BugReportService.luau
+test: luau_check on both files and rojo build pass; selene bugloop/ gives 0 errors and the same 5 warnings as HEAD; stylua --check bugloop/ still shows 5 diffs in vendored template copies, as at HEAD (outside CI's src/ scope)
+verified: yes: Studio Play in Hot Frog: studio-ready passed (73 frames in 3 s) and an F8 note typed in game reached .bugs/inbox.jsonl as b-20261222-112152-cxml, with no private/reserved IP message in the console
+studio: Hot Frog 114911935371092, Play stopped
+report: none
+review: looks-right; checked: the diff (one URL line per file), luau_check, selene and rojo build re-run, stylua compared with HEAD, no Luau 127.0.0.1 URL left, every consumer of the endpoint
+followups: b-20261222-112414-vv28 (bugloop list: the skill templates still say 127.0.0.1, so an upgrade would restore it in BugReportService.luau; Config.luau overrides that fallback)
+owed: none
+leftover: none — whether the F8 note also carried a screenshot was not checked
+
+## b-20261222-112152-cxml  ignored  2026-12-22 11:24
+note: TEST NOTE b-20261222-111144-8dtb, ignore
+cause: The loop's own labelled test note, sent from Studio Play to prove the localhost endpoint.
+change: none
+files: none
+test: none
+verified: yes: its arrival in .bugs/inbox.jsonl is the proof
+studio: none (the Play run is on b-20261222-111144-8dtb)
+report: none
+review: n/a
+owed: none

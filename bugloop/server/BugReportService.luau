@@ -50,7 +50,7 @@ export type StartOptions = {
 }
 
 local REMOTE_NAME = "BugReport"
-local ENDPOINT = "http://127.0.0.1:8644/"
+local ENDPOINT = "http://localhost:8644/"
 local MAX_NOTE = 2000
 -- Only self-referential tags: without these, reporting a bug (or the
 -- listener-unreachable fallback) would recursively trigger another report.

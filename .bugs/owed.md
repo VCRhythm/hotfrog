@@ -20,13 +20,13 @@ step: Create Game Passes for Business Frog, Hot Lawyer, Invisible Man and Crossy
 done-check: ! grep -q 'gamePassId = 0' src/shared/SkinCatalog.luau
 cleared: 2026-10-08 14:50 sent back to loop as b-20261008-145031-uwm3: can you do this with roblox open cloud?
 
-## o-20261008-144823-fg29  done  2026-10-08 14:48
+## o-20261008-144823-fg29  open  2026-10-08 14:48
 for: b-20261008-143855-nuf1
 kind: login
 step: Give the Open Cloud API key in .env (ROBLOX_API_KEY) the badge scope: Creator Hub -> Open Cloud -> API Keys -> that key -> Add API System 'legacy-universe.badge' -> select HotFrog -> tick Read, Write and manage-and-spend-robux -> Save (keep your IP on its allowlist). Then press Run it; free creation is capped per day, so Run it again on a later day if it stops early
 command: python tools/create_badges.py
 done-check: ! grep -q 'id = 0' src/shared/Badges.luau
-cleared: 2026-10-08 14:50 marked done on the dashboard although the done-check failed
+reopened: 2026-12-22 11:12 done-check failed: the check found nothing (it exited non-zero with no output): `! grep -q 'id = 0' src/shared/Badges.luau` (was: 2026-11-17 10:08 marked done on the fleet dashboard although the done-check failed)
 
 ## o-20261008-145601-9osr  done  2026-10-08 14:56
 for: b-20261008-145031-uwm3
@@ -52,6 +52,7 @@ step: Restart Roblox Studio with the Hot Frog place (close and reopen it): its 3
 no-check: whether Studio's 3D viewport draws again can only be seen in the Studio window; the shell cannot read it
 evidence: marked done by the user, no check
 cleared: 2026-10-13 09:50 marked done on the dashboard
+accepted: 2026-11-17 08:42 cli: its item was settled by a later record (b-20261013-094524-ql74); the user marked it done, no check exists
 
 ## o-20261015-100456-yqw2  done  2026-10-15 10:04
 for: b-20261013-163505-y6c5
@@ -133,6 +134,7 @@ step: Restart the open Roblox Studios (Hot Frog, Tactics, Centralia) so they loa
 no-check: Studio does not expose which plugin version a running window loaded; only a person can see the Rojo widget's version after restarting
 evidence: marked done by the user, no check
 cleared: 2026-10-16 12:28 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261016-125533-0z6s  done  2026-10-16 12:55
 for: b-20261016-123058-9thf
@@ -165,6 +167,7 @@ step: Look at the Halloween scenery (jack-o'-lanterns, ghosts, cobwebs) and bats
 no-check: whether new art looks right in game is the owner's call
 evidence: marked done by the user, no check
 cleared: 2026-10-16 14:05 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261016-173728-jewl  done  2026-10-16 17:37
 for: b-20261016-140523-i34z
@@ -189,6 +192,7 @@ step: Look at the reshaded witch hat's band and buckle next to the frog's own sh
 no-check: whether the shading matches is the owner's call
 evidence: marked done by the user, no check
 cleared: 2026-10-16 19:20 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261017-091030-a91m  done  2026-10-17 09:10
 for: b-20261016-192055-4s1f
@@ -197,6 +201,7 @@ step: Look at the witch hat on Hot Frog in Studio (workspace attribute ForceHall
 no-check: whether the hat height looks right is the owner's call
 evidence: marked done by the user, no check
 cleared: 2026-10-17 12:39 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261017-130041-mozs  done  2026-10-17 13:00
 for: b-20261017-123841-69yo
@@ -205,6 +210,7 @@ step: Play the Tutorial in Studio and look at the new oak: crisp art, acorns han
 no-check: only the owner can judge the look
 evidence: marked done by the user, no check
 cleared: 2026-10-17 13:33 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261020-205042-fnwn  done  2026-10-20 20:50
 for: b-20261020-200915-5ju4
@@ -261,6 +267,7 @@ step: Listen to the trimmed Kitchen track (now starts at the old 0:14.87, 49 s) 
 no-check: only a person can judge whether music fits and loops cleanly; the Studio MCP cannot play audio
 evidence: marked done by the user, no check
 cleared: 2026-10-21 11:59 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261022-120651-zei7  done  2026-10-22 12:06
 for: b-20261022-115819-ktdq
@@ -269,6 +276,7 @@ step: Upload the launch kit to the Hot Frog experience page: Creator Hub (create
 no-check: the experience page lives on roblox.com; nothing on this host shows what was uploaded
 evidence: marked done by the user, no check
 cleared: 2026-10-22 13:22 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: its item was settled by a later record (b-20261022-120651-mtww); the user marked it done, no check exists
 
 ## o-20261022-122336-c92z  done  2026-10-22 12:23
 for: b-20261022-121451-wkhn
@@ -293,6 +301,7 @@ step: On a phone (or Studio's device emulator with touch), play a run: the score
 no-check: needs a person's real or emulated multi-touch and eyes at phone size; the Studio MCP cannot drive touch or the emulator
 evidence: marked done by the user, no check
 cleared: 2026-10-22 14:02 marked done on the dashboard
+accepted: 2026-11-17 08:42 cli: replaced by the later step o-20261022-141404-k6j6; the user marked it done, no check exists
 
 ## o-20261022-141404-k6j6  done  2026-10-22 14:14
 for: b-20261022-135157-8qux
@@ -301,6 +310,7 @@ step: On a portrait phone (or a portrait device emulator), start a run: the open
 no-check: only a person on a portrait phone can judge where the steps sit
 evidence: marked done by the user, no check
 cleared: 2026-10-22 14:54 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261022-142137-ufk7  done  2026-10-22 14:21
 for: b-20261022-140440-c2tq
@@ -309,6 +319,7 @@ step: On a phone in Normal mode, hold two steps with two fingers, let one step b
 no-check: needs two real fingers on a touch screen; the Studio MCP cannot drive multi-touch
 evidence: marked done by the user, no check
 cleared: 2026-10-22 14:54 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261022-144016-c0ap  done  2026-10-22 14:40
 for: b-20261022-140925-k146
@@ -317,6 +328,7 @@ step: On a portrait phone, start the Tutorial and check the second and third aco
 no-check: needs a real portrait phone and a judgement of reach and looks
 evidence: marked done by the user, no check
 cleared: 2026-10-22 14:54 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261022-144035-4c1q  done  2026-10-22 14:40
 for: b-20261022-140225-lhat
@@ -333,6 +345,7 @@ step: Play a Kitchen run on a portrait phone through several Chef attacks, inclu
 no-check: the risk is a portrait viewport, which the Studio MCP cannot set, and the Chef's picks are random
 evidence: marked done by the user, no check
 cleared: 2026-10-22 14:54 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261022-144410-edgi  done  2026-10-22 14:44
 for: b-20261022-141339-w3jk
@@ -341,6 +354,7 @@ step: Play a Kitchen run on a portrait phone through several Chef Knife Swings
 no-check: needs a portrait viewport and repeated random Chef picks
 evidence: marked done by the user, no check
 cleared: 2026-10-22 14:54 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261028-115520-m88v  done  2026-10-28 11:55
 for: b-20261028-114837-bdu6
@@ -376,6 +390,7 @@ step: In Roblox Studio, open the Hot Frog place, select Workspace, delete its Fo
 no-check: the published place can't be read from this host: the Open Cloud key lacks the Luau Execution scope
 evidence: marked done by the user, no check
 cleared: 2026-11-03 10:33 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 
 ## o-20261105-100344-xr5c  done  2026-11-05 10:03
 for: display
@@ -409,9 +424,12 @@ evidence: none, the user sent it back to the loop as b-20261105-135904-fbjq
 cleared: 2026-11-05 13:59 sent back to loop as b-20261105-135904-fbjq: there are two hands in this shot on the same arm. is this a bug or just a bad composition? also all the shots should have the frog as visible as possible (raised up)
 cannot: publishing on the user's Roblox account
 
-## o-20261105-151017-pf9g  open  2026-11-05 15:10
+## o-20261105-151017-pf9g  done  2026-11-05 15:10
 for: b-20261105-135904-fbjq
 kind: approval
 step: Creator Hub (create.roblox.com) -> Creations -> Hot Frog -> Places -> start place -> Thumbnails: upload marketing/ingame-1.png (Pot), ingame-2.png (Kitchen), ingame-3.png (Country), ingame-4.png (Space) in that order, ingame-1 first; remove or move down older thumbnails; optionally add gameplay-1..5.png after them (max 10 images); do the icon and settings per marketing/store-page.md 'Files and where they go'.
 no-check: the thumbnails live on the Creator Hub page, which the loop cannot read
+evidence: marked done by the user, no check
+cleared: 2026-11-05 15:52 marked done on the fleet dashboard
+accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 cannot: publishing on the user's Roblox account

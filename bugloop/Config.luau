@@ -7,7 +7,7 @@
 
 return {
     project = "hotfrog",
-    endpoint = "http://127.0.0.1:8644/", -- this project's listener (.bugs/config.json "port")
+    endpoint = "http://localhost:8644/", -- this project's listener (.bugs/config.json "port")
 
     -- key = Enum.KeyCode.F8,
     -- logLines = 80,
