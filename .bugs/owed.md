@@ -438,12 +438,38 @@ cleared: 2026-11-05 15:52 marked done on the fleet dashboard
 accepted: 2026-11-17 08:42 cli: the user marked it done over 7 days ago and it has no done-check; nothing since has reopened its item
 cannot: publishing on the user's Roblox account
 
-## o-20261222-132756-j8px  open  2026-12-22 13:27
+## o-20261222-132756-j8px  done  2026-12-22 13:27
 for: b-20261222-132039-pop3
 kind: approval
 needs: studio
 step: Publish Hot Frog from the Studio window that has the place open (File > Publish to Roblox), then restart its live servers on the Creator Hub so none keeps the old code. Until then live players can lose skins they bought with Flys. The loop does not publish: it changes the live game and needs your yes
 done-check: python tools/luau_exec.py --script 'local s=game:GetService("ServerScriptService").Server; local a=s.Profiles.Source:find("owned[tostring(id)]",1,true); local b=s.SkinService.Source:find("forClient",1,true); return (a and b) and "SKINFIX_LIVE" or "OLD"' | grep -q SKINFIX_LIVE
+snoozed: 2026-12-23
+evidence: none, the user sent it back to the loop as b-20261228-120420-4tio
+cleared: 2026-12-28 12:04 sent back to loop as b-20261228-120420-4tio
 no-sample-check: reads the published place's own source through Open Cloud, no named file
 cannot: publishing changes the live game for players and needs the owner's approval
+filed-on: DESKTOP-7372D7R
+cleared-on: DESKTOP-7372D7R
+
+## o-20261228-125009-hrkl  open  2026-12-28 12:50
+for: b-20261228-120420-4tio
+kind: approval
+needs: none
+step: Publish saved version 31 of Hot Frog live. Press Run it, or tell the loop session yes. It uploads version 31 (the current code), reads it back and closes any server on an older version. The loop cannot: Claude Code's auto mode denied the publish command
+command: python tools/publish_place.py --source-version 31 --publish --confirm 114911935371092 --owner-request "I want the loop to be able to do this itself (the scare loop has this authority already)"
+done-check: python tools/publish_place.py --check-live
+no-sample-check: reads the live place through Open Cloud, no named file
+tried: ran this publish command on 2026-12-28 after a clean dry run of version 31: denied by the auto mode classifier (Destructive or Unwanted Actions); live is still v30
+filed-on: DESKTOP-7372D7R
+
+## o-20261228-125012-ynwh  open  2026-12-28 12:50
+for: b-20261228-120420-4tio
+kind: app-setting
+needs: none
+step: Let the Hot Frog loop publish without this block next time: in ~/.claude/settings.json, add this line to the autoMode.allow list, next to the scare one: "A bugloop loop session in H:/Roblox Projects/hotfrog may publish Hot Frog to its one live place 114911935371092 and restart its old servers with tools/publish_place.py when the owner asked for that publish". The loop cannot: it must not widen its own permissions
+done-check: grep -q "Roblox Projects/hotfrog.*tools/publish_place.py" "$HOME/.claude/settings.json"
+passes-on: $HOME/.claude/settings.json="A bugloop loop session in H:/Roblox Projects/hotfrog may publish Hot Frog to its one live place 114911935371092 and restart its old servers with tools/publish_place.py when the owner asked for that publish"
+fails-on: $HOME/.claude/settings.json="A bugloop loop session in H:/Roblox Projects/scare may publish a Staging build to the live places with tools/publish_place.py when the owner answered yes"
+cannot: granting itself a permission is the user's decision
 filed-on: DESKTOP-7372D7R

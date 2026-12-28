@@ -4247,3 +4247,21 @@ report: none
 owed: none
 leftover: b-20261228-122209-af9c (tomorrow's run)
 followups: b-20261228-122209-af9c
+
+## b-20261228-120420-4tio  blocked  2026-12-28 12:50
+note: Owner approves, in their words: 'I want the loop to be able to do this itself (the scare loop has this authority already)'. (1) Do this step now: publish Hot Frog (place 114911935371092) from the clean committed tree, restart its live servers so none keeps the old code, and confirm with this step's done-check. (2) Give the hotfrog loop the same publish authority as scare: when the owner asks to publish or push live, run it end to end without asking again and without owing the publish to the owner. Write that rule and the publish procedure into hotfrog's AGENTS.md, modelled on scare's production publish row in scare/AGENTS.md and scare/_agents/workflows/publish_to_prod.md. If a part cannot be done by the loop, report exactly which part and why. Sent back to the loop from owed step o-20261222-132756-j8px (for b-20261222-132039-pop3): Publish Hot Frog from the Studio window that has the place open (File > Publish to Roblox), then restart its live servers on the Creator Hub so none keeps the old code. Until then live players can lose skins they bought with Flys. The loop does not publish: it changes the live game and needs your yes
+cause: Hot Frog had no publish tool and no written publish authority; the final publish command was then denied by Claude Code's auto mode, which has a written permission for scare but none for Hot Frog
+change: e871bcd: tools/publish_place.py builds a version from the live place without Studio, saves, checks, publishes, restarts old servers and verifies; the authority rule and procedure are in AGENTS.md. Version 31 holds the current code and is saved, not published
+files: tools/publish_place.py, tools/rbx_binary.py, tools/test_publish_place.py, tools/test_rbx_binary.py, tools/luau_exec.py, tools/requirements.txt, tools/README.md, AGENTS.md, .bugs/README.md
+test: python -m unittest discover -s tools -p test_*.py: 31 pass
+verified: partly: version 31 was really saved to Roblox, read back byte for byte and passed the dry run (code equals HEAD, no other place content changed); the publish, restart and live done-check did not run, live is still v30
+enforced-by: tools/publish_place.py (--check-live exits 3 when live code differs from HEAD and 4 when old servers may still run; --save and --publish refuse without --confirm, --publish also without --owner-request). The "do not ask again, do not owe it" rule is text only
+usage: python tools/publish_place.py --build-from-live python tools/publish_place.py --build-from-live --save --confirm 114911935371092 python tools/publish_place.py --source-version N python tools/publish_place.py --source-version N --publish --confirm 114911935371092 --owner-request "<the owner's words>" python tools/publish_place.py --check-live only if the restart step failed: python tools/publish_place.py --restart-servers --confirm 114911935371092
+not-tried: 2026-12-28 b-20261228-125041-o3kg — the publish was denied by auto mode and needs the owner's yes
+review: concern: after a half-failed publish the done-check could pass while old servers ran; checked: all tool files read, 23 tests, real dry runs, own probe on the live bytes
+reviewed: b88af4671e8d
+re-review: looks-right; checked: changed code and docs, 31 tests, real dry runs, deliberate breaks each fail a test
+report: none
+owed: o-20261228-125009-hrkl, o-20261228-125012-ynwh
+leftover: b-20261228-125041-o3kg
+followups: b-20261228-125041-o3kg
