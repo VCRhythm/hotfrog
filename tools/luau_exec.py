@@ -54,6 +54,8 @@ import roblox_web  # noqa: F401  (loads .env on import)
 
 API_BASE = "https://apis.roblox.com"
 CREATE_PATH = "/cloud/v2/universes/{u}/places/{p}/luau-execution-session-tasks"
+CREATE_PATH_VERSION = "/cloud/v2/universes/{u}/places/{p}/versions/{v}/luau-execution-session-tasks"
+QUEUE_GRACE_SECS = 240  # how long past its own timeout a task may stay unfinished
 POLL_SECS_DEFAULT = 3
 TERMINAL = ("COMPLETE", "FAILED", "CANCELLED")
 
@@ -96,8 +98,11 @@ def _duration(timeout: str) -> str:
     return m.group(1) + "s"
 
 
-def create_task(key: str, universe: str, place: str, script: str, timeout: str) -> dict[str, Any]:
-    url = API_BASE + CREATE_PATH.format(u=universe, p=place)
+def create_task(
+    key: str, universe: str, place: str, script: str, timeout: str, version: int | None = None
+) -> dict[str, Any]:
+    path = CREATE_PATH_VERSION if version else CREATE_PATH
+    url = API_BASE + path.format(u=universe, p=place, v=version)
     body = {"script": script, "timeout": _duration(timeout)}
     return _check(requests.post(url, json=body, headers=_headers(key), timeout=60), "create task")
 
@@ -111,9 +116,16 @@ def _task_url(task_path: str, suffix: str = "") -> str:
     return f"{API_BASE}/{p}{suffix}"
 
 
-def poll_task(key: str, task_path: str, interval: int, label: str = "luau") -> dict[str, Any]:
+def poll_task(
+    key: str, task_path: str, interval: int, label: str = "luau", max_wait: float | None = None
+) -> dict[str, Any]:
+    """Poll until the task ends. A script that returns a string that is not valid UTF-8 (raw hash
+    bytes, say) stays PROCESSING for good, so give up after `max_wait` seconds."""
     url = _task_url(task_path)
+    deadline = None if max_wait is None else time.monotonic() + max_wait
     while True:
+        if deadline is not None and time.monotonic() > deadline:
+            sys.exit(f"poll task: still not finished after {max_wait:g} s ({task_path})")
         res = _check(requests.get(url, params={"view": "FULL"}, headers=_headers(key), timeout=60), "poll task")
         state = res.get("state")
         print(f"  {label}: {state}", file=sys.stderr)
@@ -151,14 +163,16 @@ def run_script(
     timeout: str = "120s",
     interval: int = POLL_SECS_DEFAULT,
     label: str = "luau",
+    version: int | None = None,
 ) -> dict[str, Any]:
-    """Submit a script, wait for it, return {state, results, error, logs, task}."""
-    task = create_task(key, universe, place, script, timeout)
+    """Submit a script, wait for it, return {state, results, error, logs, task}.
+    `version` runs it in that place version, published or not (default: what the API picks)."""
+    task = create_task(key, universe, place, script, timeout, version)
     path = task.get("path")
     if not path:
         sys.exit(f"create task returned no path: {json.dumps(task)[:300]}")
     print(f"  task: {path}", file=sys.stderr)
-    done = poll_task(key, path, interval, label)
+    done = poll_task(key, path, interval, label, float(_duration(timeout)[:-1]) + QUEUE_GRACE_SECS)
     logs = get_logs(key, path)
     return {
         "state": done.get("state"),
@@ -176,6 +190,7 @@ def main() -> int:
     src.add_argument("--script-file", type=Path, help="Path to a .luau file to run.")
     ap.add_argument("--universe", default=roblox_web.env_id("ROBLOX_UNIVERSE_ID"), help="Universe id (else $ROBLOX_UNIVERSE_ID).")
     ap.add_argument("--place", default=roblox_web.env_id("ROBLOX_PLACE_ID"), help="Place id (else $ROBLOX_PLACE_ID).")
+    ap.add_argument("--version", type=int, help="Place version to run in, published or not.")
     ap.add_argument("--api-key", help="Open Cloud key (else $ROBLOX_API_KEY).")
     ap.add_argument("--timeout", default="120s", help="Script timeout in seconds, 30 or 30s (default 120s).")
     ap.add_argument("--poll-secs", type=int, default=POLL_SECS_DEFAULT)
@@ -192,7 +207,7 @@ def main() -> int:
         script = args.script
 
     key = load_api_key(args.api_key)
-    res = run_script(key, args.universe, args.place, script, args.timeout, args.poll_secs)
+    res = run_script(key, args.universe, args.place, script, args.timeout, args.poll_secs, version=args.version)
 
     for line in res["logs"]:
         print(f"  [log] {line}", file=sys.stderr)

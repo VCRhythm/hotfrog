@@ -37,6 +37,8 @@ original**: Luau files cite the C# file they port — read it for "how should th
   that StepKinds name in the lane with its grip point near the origin (normal spawn path), returns
   `{name, kind, position, grip}`; then fire the real `GrabStep` remote from the client on it.
 - Headless Luau in the published place: `python tools/luau_exec.py --script "..."`.
+- Publish: when the owner asks, follow `AGENTS.md` > Publishing end to end, never owe it; is the live
+  game current: `python tools/publish_place.py --check-live` (0 yes, 3 no, 4 old servers left).
 - Owed "open Studio" / "switch rojo serve" steps use `bash tools/studio_ready.sh` as the
   done-check, never a `MainWindowTitle -match` window-title match. Once a Play check passes in
   the owner's Studio, accept (`bugloop.py owe <o-id> --accept "<why>"`) or re-owe with

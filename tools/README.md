@@ -392,3 +392,9 @@ python tools/create_gamepasses.py
 
 The API key needs the Game Passes API system (read + write) for this experience
 (Creator Hub > Open Cloud > API Keys).
+
+---
+
+## `publish_place.py`
+
+Publishes a saved place version to players after checking it against HEAD; `--build-from-live` makes that version without Studio (script changes only, via `rbx_binary.py`); `--check-live` only reads. Procedure and rules: `AGENTS.md` > Publishing.
