@@ -452,24 +452,31 @@ cannot: publishing changes the live game for players and needs the owner's appro
 filed-on: DESKTOP-7372D7R
 cleared-on: DESKTOP-7372D7R
 
-## o-20261228-125009-hrkl  open  2026-12-28 12:50
+## o-20261228-125009-hrkl  done  2026-12-28 12:50
 for: b-20261228-120420-4tio
 kind: approval
 needs: none
 step: Publish saved version 31 of Hot Frog live. Press Run it, or tell the loop session yes. It uploads version 31 (the current code), reads it back and closes any server on an older version. The loop cannot: Claude Code's auto mode denied the publish command
 command: python tools/publish_place.py --source-version 31 --publish --confirm 114911935371092 --owner-request "I want the loop to be able to do this itself (the scare loop has this authority already)"
 done-check: python tools/publish_place.py --check-live
+ran: 2026-12-28 13:10 exit 0:   restart    accepted for servers older than v31 /   servers    0 running; the public list shows 0 (it may lag) / done: v31 is live with HEAD 501049b2b0bc, no server runs an older version. Previous version: 30.
+evidence: Run it exited 0 and done-check passed: live v31 against HEAD 501049b2b0bc, differences: none / servers 0 running; the public list shows 0 (it may lag) / check-live: the live code equals HEAD 501049b2b0bc
+cleared: 2026-12-28 13:10 Run it: exit 0, done-check passed
 no-sample-check: reads the live place through Open Cloud, no named file
 tried: ran this publish command on 2026-12-28 after a clean dry run of version 31: denied by the auto mode classifier (Destructive or Unwanted Actions); live is still v30
 filed-on: DESKTOP-7372D7R
+cleared-on: DESKTOP-7372D7R
 
-## o-20261228-125012-ynwh  open  2026-12-28 12:50
+## o-20261228-125012-ynwh  done  2026-12-28 12:50
 for: b-20261228-120420-4tio
 kind: app-setting
 needs: none
 step: Let the Hot Frog loop publish without this block next time: in ~/.claude/settings.json, add this line to the autoMode.allow list, next to the scare one: "A bugloop loop session in H:/Roblox Projects/hotfrog may publish Hot Frog to its one live place 114911935371092 and restart its old servers with tools/publish_place.py when the owner asked for that publish". The loop cannot: it must not widen its own permissions
 done-check: grep -q "Roblox Projects/hotfrog.*tools/publish_place.py" "$HOME/.claude/settings.json"
+evidence: done-check passed: exit 0, no output
+cleared: 2026-12-28 13:09 marked done on the fleet dashboard
 passes-on: $HOME/.claude/settings.json="A bugloop loop session in H:/Roblox Projects/hotfrog may publish Hot Frog to its one live place 114911935371092 and restart its old servers with tools/publish_place.py when the owner asked for that publish"
 fails-on: $HOME/.claude/settings.json="A bugloop loop session in H:/Roblox Projects/scare may publish a Staging build to the live places with tools/publish_place.py when the owner answered yes"
 cannot: granting itself a permission is the user's decision
 filed-on: DESKTOP-7372D7R
+cleared-on: DESKTOP-7372D7R
