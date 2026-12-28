@@ -20,14 +20,17 @@ step: Create Game Passes for Business Frog, Hot Lawyer, Invisible Man and Crossy
 done-check: ! grep -q 'gamePassId = 0' src/shared/SkinCatalog.luau
 cleared: 2026-10-08 14:50 sent back to loop as b-20261008-145031-uwm3: can you do this with roblox open cloud?
 
-## o-20261008-144823-fg29  open  2026-10-08 14:48
+## o-20261008-144823-fg29  done  2026-10-08 14:48
 for: b-20261008-143855-nuf1
 kind: login
 step: Give the Open Cloud API key in .env (ROBLOX_API_KEY) the badge scope: Creator Hub -> Open Cloud -> API Keys -> that key -> Add API System 'legacy-universe.badge' -> select HotFrog -> tick Read, Write and manage-and-spend-robux -> Save (keep your IP on its allowlist). Then press Run it; free creation is capped per day, so Run it again on a later day if it stops early
 command: python tools/create_badges.py
 done-check: ! grep -q 'id = 0' src/shared/Badges.luau
 snoozed: 2026-12-23
+evidence: none, the user sent it back to the loop as b-20261228-120216-89sb
+cleared: 2026-12-28 12:02 sent back to loop as b-20261228-120216-89sb
 reopened: 2026-12-22 11:12 done-check failed: the check found nothing (it exited non-zero with no output): `! grep -q 'id = 0' src/shared/Badges.luau` (was: 2026-11-17 10:08 marked done on the fleet dashboard although the done-check failed)
+cleared-on: DESKTOP-7372D7R
 
 ## o-20261008-145601-9osr  done  2026-10-08 14:56
 for: b-20261008-145031-uwm3

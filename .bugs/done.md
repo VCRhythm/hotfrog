@@ -4234,3 +4234,16 @@ review: looks-right; checked: the diff, every place the server sets or drops the
 owed: none
 followups: none
 leftover: none
+
+## b-20261228-120216-89sb  blocked  2026-12-28 12:22
+note: The legacy-universe.badge permission is on the key. Run python tools/create_badges.py once a day until all 27 badges have ids, then commit Badges.luau. If Roblox refuses for permission rather than the daily cap, stop and report the exact error. Sent back to the loop from owed step o-20261008-144823-fg29 (for b-20261008-143855-nuf1): Give the Open Cloud API key in .env (ROBLOX_API_KEY) the badge scope: Creator Hub -> Open Cloud -> API Keys -> that key -> Add API System 'legacy-universe.badge' -> select HotFrog -> tick Read, Write and manage-and-spend-robux -> Save (keep your IP on its allowlist). Then press Run it; free creation is capped per day, so Run it again on a later day if it stops early Command: python tools/create_badges.py
+cause: Roblox caps free badge creation per day; the 6th create was refused with HTTP 403 code 18 "Expected badge cost is different from the actual badge cost.", which is the cost check, not a permission refusal
+change: ran tools/create_badges.py once; it created 10, 20, 30, 40 and 50 Steps! at 0 Robux and wrote their ids into Badges.luau. 22 badges remain; the game skips a badge whose id is 0
+files: src/shared/Badges.luau
+test: stylua --check, selene src/ (0 errors, 0 warnings) and tools/luau_check.sh on Badges.luau pass
+verified: partly: the live badge list for the game shows 5 badges and their names and ids match Badges.luau; the other 22 do not exist yet, and no badge was awarded in play
+review: none (blocked: five generated ids, compared with the live badge list)
+report: none
+owed: none
+leftover: b-20261228-122209-af9c (tomorrow's run)
+followups: b-20261228-122209-af9c
