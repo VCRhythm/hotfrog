@@ -4293,3 +4293,15 @@ report: none
 owed: o-20261228-125009-hrkl, o-20261228-125012-ynwh
 leftover: b-20261228-125041-o3kg
 followups: b-20261228-125041-o3kg
+
+## b-20261228-125041-o3kg  verified  2026-12-28 13:12
+note: Hot Frog version 31 has been published: run the skin fix done-check of o-20261222-132756-j8px (expects SKINFIX_LIVE) and python tools/publish_place.py --check-live (expects exit 0), then record b-20261228-120420-4tio proven live
+cause: version 31 was saved but not published until the owner pressed Run it at 13:10, so the live proof had to wait
+change: none
+files: none
+test: none
+verified: yes: proves b-20261228-120420-4tio and the skin fix of b-20261222-132039-pop3. On 2026-12-28 13:12 tools/luau_exec.py ran in live version 31 and returned SKINFIX_LIVE; python tools/publish_place.py --check-live exited 0: live v31 equals HEAD 501049b2b0bc, differences none, 0 servers running (the public list may lag)
+review: n/a
+report: none
+owed: none
+leftover: none
