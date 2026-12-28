@@ -32,11 +32,11 @@ export type BadgeEntry = {
 }
 
 local Badges: { BadgeEntry } = {
-	{ threshold = 10, id = 0, name = "10 Steps!" },
-	{ threshold = 20, id = 0, name = "20 Steps!" },
-	{ threshold = 30, id = 0, name = "30 Steps!" },
-	{ threshold = 40, id = 0, name = "40 Steps!" },
-	{ threshold = 50, id = 0, name = "50 Steps!" },
+	{ threshold = 10, id = 2620269055154345, name = "10 Steps!" },
+	{ threshold = 20, id = 940291470368653, name = "20 Steps!" },
+	{ threshold = 30, id = 2550966018723028, name = "30 Steps!" },
+	{ threshold = 40, id = 2312350692144610, name = "40 Steps!" },
+	{ threshold = 50, id = 3851674020298181, name = "50 Steps!" },
 	{ threshold = 60, id = 0, name = "60 Steps!" },
 	{ threshold = 70, id = 0, name = "70 Steps!" },
 	{ threshold = 80, id = 0, name = "80 Steps!" },
